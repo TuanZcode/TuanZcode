@@ -1,88 +1,683 @@
-# SBPIPE — Character Device với Ring Buffer và Đồng bộ hóa
+# 🔧 SBPIPE — Linux Character Device Driver with Ring Buffer & Synchronization
 
-**Bài tập lớn cuối học phần:** Lập trình điều khiển thiết bị  
-**Học kỳ:** I, năm học 2026–2027  
-**Sinh viên:** Quách Thanh Tuấn  
-**Mã sinh viên:** 23020878  
-**Đơn vị:** Khoa Điện tử – Viễn thông, Trường Đại học Công nghệ, ĐHQGHN  
-**Repository:** `TuanZcode/QuachThanhTuan_23020878_BTL`
+> **A Linux Character Device Driver** implementing two independent pipe-like devices using circular buffers, mutex synchronization, wait queues, blocking/non-blocking I/O, polling and concurrent access handling.
+
+🎓 **Final Project — Lập trình điều khiển thiết bị**  
+Khoa Điện tử – Viễn thông, Trường Đại học Công nghệ, Đại học Quốc gia Hà Nội (VNU-UET)  
+**Sinh viên:** Quách Thanh Tuấn — **MSSV:** 23020878  
+**Học kỳ:** I, năm học 2026–2027
 
 ---
 
-## 1. Giới thiệu
+## 📑 Table of Contents
 
-`sbpipe` là Linux Character Device Driver mô phỏng cơ chế hoạt động của pipe, sử dụng ring buffer để lưu trữ dữ liệu và hỗ trợ nhiều tiến trình đọc/ghi đồng thời.
+- [Overview](#-overview)
+- [System Architecture](#-system-architecture)
+- [Key Features](#-key-features)
+- [Development Environment](#-development-environment)
+- [Hardware and Software Configuration](#-hardware-and-software-configuration)
+- [Technologies and Development Tools](#-technologies-and-development-tools)
+- [Technical Details](#-technical-details)
+  - [Character Device Architecture](#1-character-device-architecture)
+  - [Ring Buffer Implementation](#2-ring-buffer-implementation)
+  - [Mutex Synchronization](#3-mutex-synchronization)
+  - [Wait Queue Mechanism](#4-wait-queue-mechanism)
+  - [Blocking and Non-blocking I/O](#5-blocking-and-non-blocking-io)
+  - [Atomic Write](#6-atomic-write)
+  - [Polling Interface](#7-polling-interface)
+  - [EOF and Module Lifetime](#8-eof-and-module-lifetime)
+- [Directory Structure](#-directory-structure)
+- [Build and Deployment](#-build-and-deployment)
+- [Testing and Verification](#-testing-and-verification)
+- [Synchronization Bug Demonstration](#-synchronization-bug-demonstration)
+- [Experimental Results and Logs](#-experimental-results-and-logs)
+- [Known Limitations](#-known-limitations)
+- [References](#-references)
+- [Author](#-author)
 
-Driver được phát triển từ nền tảng `simplebuf`, mở rộng thành hai thiết bị độc lập:
+---
 
-- `/dev/sbpipe0`
-- `/dev/sbpipe1`
+## 🎯 Overview
 
-Mỗi thiết bị có ring buffer, mutex và wait queue riêng. Driver hỗ trợ các thao tác `open()`, `read()`, `write()`, `poll()` và `release()`.
+### 1. Project Introduction
 
-Mục tiêu của dự án là đảm bảo tính đúng đắn khi truy cập đồng thời, tránh mất dữ liệu, đọc trùng dữ liệu và truy cập sai trạng thái ring buffer.
+`sbpipe` là một **Linux Character Device Driver** mô phỏng cơ chế truyền dữ liệu của pipe thông qua hai thiết bị ký tự độc lập.
 
-### Các chức năng chính
+Driver được phát triển từ nền tảng `simplebuf`, mở rộng với cơ chế quản lý dữ liệu bằng **Circular Buffer (Ring Buffer)** và các cơ chế đồng bộ hóa của Linux Kernel.
 
-- Hai character device hoạt động độc lập.
-- Ring buffer có dung lượng cấu hình được.
-- Đồng bộ hóa bằng mutex.
-- Hai wait queue riêng cho hoạt động đọc và ghi.
+Hai thiết bị được đăng ký:
+
+```text
+/dev/sbpipe0
+/dev/sbpipe1
+```
+
+Mỗi thiết bị có vùng lưu trữ và trạng thái hoạt động độc lập. Các tiến trình userspace có thể mở thiết bị, ghi dữ liệu, đọc dữ liệu và chờ các điều kiện I/O thông qua các system call tiêu chuẩn.
+
+Mục tiêu của dự án không chỉ là xây dựng một character device có khả năng đọc và ghi dữ liệu, mà còn tập trung vào việc xử lý các tình huống truy cập đồng thời, quản lý trạng thái buffer và đảm bảo an toàn khi tài nguyên kernel được sử dụng bởi nhiều tiến trình.
+
+### 2. Design Objectives
+
+Các mục tiêu thiết kế chính:
+
+- Xây dựng hai character device độc lập trên Linux Kernel.
+- Triển khai ring buffer để lưu trữ dữ liệu theo nguyên tắc FIFO.
+- Sử dụng mutex để bảo vệ các trạng thái dùng chung.
+- Sử dụng wait queue để đồng bộ hóa reader và writer.
 - Hỗ trợ blocking và non-blocking I/O.
 - Hỗ trợ ghi nguyên tử với kích thước tối đa 64 byte trong điều kiện dung lượng phù hợp.
-- Hỗ trợ `poll()` để theo dõi trạng thái đọc và ghi.
-- Phát hiện EOF khi writer cuối cùng đóng thiết bị.
-- Ngăn unload module khi vẫn còn file đang mở.
-- Kiểm thử đồng thời bằng pthreads và stress test.
+- Triển khai `poll()` để theo dõi trạng thái sẵn sàng đọc và ghi.
+- Xử lý EOF khi writer cuối cùng đóng thiết bị và dữ liệu đã được đọc hết.
+- Bảo vệ vòng đời kernel module khi vẫn còn file đang mở.
+- Xây dựng test suite để đánh giá tính đúng đắn và khả năng chịu tải đồng thời.
+
+### 3. Project Highlights
+
+| Category | Implementation |
+|---|---|
+| Device Interface | Hai Linux Character Devices độc lập |
+| Data Structure | Circular Buffer / Ring Buffer |
+| Synchronization | Per-device Mutex |
+| Process Waiting | Read Wait Queue và Write Wait Queue |
+| I/O Model | Blocking và Non-blocking |
+| Atomicity | Atomic write tối đa 64 byte khi đủ dung lượng |
+| Event Notification | `poll()` |
+| End-of-Stream | EOF dựa trên trạng thái writer và buffer |
+| Resource Management | Module reference counting |
+| Verification | Functional tests, concurrency tests và stress tests |
+| Bug Validation | `nolock` và `sleep_lock` |
 
 ---
 
-## 2. Môi trường phát triển và kiểm thử
+## 🏗️ System Architecture
 
-Dự án được phát triển trong WSL2 và kiểm thử trên máy ảo ARM64 sử dụng QEMU.
+### 1. Overall Architecture
 
-| Thành phần | Cấu hình |
+Hệ thống được tổ chức theo mô hình Kernel Space – User Space.
+
+```text
+                  USER SPACE
+┌─────────────────────────────────────────────────┐
+│                 Test Program                    │
+│                                                 │
+│    open()    read()    write()    poll()         │
+│                                                 │
+│               test_sbpipe                       │
+│                                                 │
+│       Functional / Concurrent / Stress Tests    │
+└────────────────────────┬────────────────────────┘
+                         │
+                         │ Linux System Calls
+                         ▼
+                  KERNEL SPACE
+┌─────────────────────────────────────────────────┐
+│              SBPIPE Kernel Module               │
+│                                                 │
+│  ┌────────────────────┐  ┌────────────────────┐ │
+│  │     sbpipe0        │  │     sbpipe1        │ │
+│  │                    │  │                    │ │
+│  │   Ring Buffer      │  │   Ring Buffer      │ │
+│  │   Mutex            │  │   Mutex            │ │
+│  │   Read Wait Queue  │  │   Read Wait Queue  │ │
+│  │   Write Wait Queue │  │   Write Wait Queue │ │
+│  │                    │  │                    │ │
+│  └────────────────────┘  └────────────────────┘ │
+│                                                 │
+│          Character Device Operations            │
+│                                                 │
+│       open / read / write / poll / release      │
+└────────────────────────┬────────────────────────┘
+                         │
+                         ▼
+                   Linux Kernel
+```
+
+### 2. Data Flow
+
+Driver hoạt động theo mô hình Producer–Consumer:
+
+```text
+        WRITER PROCESS
+              │
+              │ write()
+              ▼
+      ┌─────────────────┐
+      │                 │
+      │   RING BUFFER   │
+      │                 │
+      │  FIFO Storage   │
+      │                 │
+      └─────────────────┘
+              │
+              │ read()
+              ▼
+         READER PROCESS
+```
+
+Writer đưa dữ liệu vào buffer. Reader lấy dữ liệu theo thứ tự FIFO.
+
+Khi buffer đầy, writer có thể chờ cho đến khi reader giải phóng dung lượng. Khi buffer rỗng, reader có thể chờ writer cung cấp dữ liệu mới.
+
+Hai wait queue được sử dụng để quản lý riêng hai loại điều kiện chờ này.
+
+### 3. Device Isolation
+
+Hai thiết bị hoạt động độc lập:
+
+```text
+/dev/sbpipe0                  /dev/sbpipe1
+     │                             │
+     ▼                             ▼
+┌──────────────┐             ┌──────────────┐
+│ Ring Buffer  │             │ Ring Buffer  │
+│ Mutex        │             │ Mutex        │
+│ Read WQ      │             │ Read WQ      │
+│ Write WQ     │             │ Write WQ     │
+└──────────────┘             └──────────────┘
+```
+
+Mỗi thiết bị có mutex và wait queue riêng, do đó thao tác đồng bộ hóa trên một thiết bị không cần sử dụng chung trạng thái bảo vệ với thiết bị còn lại.
+
+---
+
+## ✨ Key Features
+
+| Category | Feature | Description |
+|---|---|---|
+| **Device Management** | Multiple Devices | Hai thiết bị `/dev/sbpipe0` và `/dev/sbpipe1` |
+| **Data Storage** | Circular Buffer | Quản lý dữ liệu tuần tự theo FIFO |
+| **Configuration** | Module Parameter | Cho phép cấu hình dung lượng buffer |
+| **Synchronization** | Mutex | Bảo vệ trạng thái dùng chung |
+| **Process Scheduling** | Wait Queue | Chờ dữ liệu hoặc dung lượng buffer |
+| **I/O** | Blocking I/O | Tiến trình chờ khi điều kiện I/O chưa thỏa mãn |
+| **I/O** | Non-blocking I/O | Trả về `EAGAIN` khi chưa thể thực hiện |
+| **Atomicity** | Atomic Write | Hỗ trợ ghi nguyên tử tối đa 64 byte khi đủ chỗ |
+| **Event Notification** | Polling | Thông báo khả năng đọc và ghi |
+| **Stream Handling** | EOF | Xử lý kết thúc luồng dữ liệu |
+| **File Management** | Stream Device | Không hỗ trợ seek thông thường |
+| **Module Safety** | Reference Counting | Ngăn unload module khi còn file đang mở |
+| **Verification** | Stress Testing | Kiểm tra hoạt động đồng thời |
+| **Bug Detection** | Bug Demonstration | Đánh giá khả năng phát hiện lỗi đồng bộ hóa |
+
+---
+
+## 🖥️ Development Environment
+
+Dự án được phát triển trên Windows thông qua WSL2 và kiểm thử trên máy ảo Debian 12 ARM64 sử dụng QEMU.
+
+### 1. Host and Guest Architecture
+
+```text
+┌───────────────────────────────────────────────┐
+│                WINDOWS HOST                   │
+│                                               │
+│  ┌─────────────────────────────────────────┐  │
+│  │               WSL2                      │  │
+│  │                                         │  │
+│  │  Ubuntu Linux                           │  │
+│  │  x86-64                                 │  │
+│  │                                         │  │
+│  │  - Source Code                          │  │
+│  │  - Git / GitHub                         │  │
+│  │  - Linux Kernel 7.0 Source              │  │
+│  │  - ARM64 Cross Compiler                 │  │
+│  │  - QEMU Launcher                        │  │
+│  └────────────────────┬────────────────────┘  │
+│                       │                       │
+│                       │ QEMU                  │
+│                       ▼                       │
+│  ┌─────────────────────────────────────────┐  │
+│  │             QEMU ARM64                  │  │
+│  │                                         │  │
+│  │  Debian 12                              │  │
+│  │  Linux Kernel 7.0.0                     │  │
+│  │                                         │  │
+│  │  - Load sbpipe.ko                       │  │
+│  │  - Access /dev/sbpipe0, /dev/sbpipe1    │  │
+│  │  - Compile test_sbpipe                  │  │
+│  │  - Run functional tests                 │  │
+│  │  - Run concurrency and stress tests     │  │
+│  │  - Collect dmesg                        │  │
+│  └─────────────────────────────────────────┘  │
+└───────────────────────────────────────────────┘
+```
+
+### 2. Environment Configuration
+
+| Component | Configuration |
 |---|---|
 | Host OS | Windows + WSL2 |
-| Môi trường Linux host | Ubuntu trên WSL2 |
-| Kiến trúc host | x86-64 |
-| QEMU | 10.2.1 |
-| Máy ảo | ARM64 `virt` |
-| CPU giả lập | Cortex-A57 |
-| Số CPU | 4 |
+| Linux Host | Ubuntu |
+| Host Architecture | x86-64 |
+| Emulator | QEMU 10.2.1 |
+| Machine Type | ARM64 `virt` |
+| CPU Model | Cortex-A57 |
+| CPU Count | 4 |
 | RAM | 2048 MB |
-| Kernel guest | Linux 7.0.0 |
 | Guest OS | Debian 12 ARM64 |
-| Cross compiler | `aarch64-linux-gnu-gcc` |
-| Driver | `sbpipe.ko` |
-| Chia sẻ thư mục | Virtio 9p |
+| Kernel Version | Linux 7.0.0 |
+| Cross Compiler | `aarch64-linux-gnu-gcc` |
+| Shared Directory | Virtio 9p |
+| Guest Project Path | `/mnt/host` |
 
-### 2.1. Phân chia môi trường
+### 3. Host and Guest Responsibilities
 
-**WSL2:**
+**WSL2 — Development Environment**
 
-- Lưu trữ source code của dự án.
-- Quản lý Git và GitHub.
+- Quản lý mã nguồn dự án.
+- Quản lý repository bằng Git.
 - Chứa kernel source Linux 7.0.
-- Cross-compile kernel module ARM64 khi cần.
-- Khởi động QEMU.
+- Cross-compile kernel module ARM64.
+- Khởi động máy ảo QEMU.
 
-**Debian 12 ARM64 trên QEMU:**
+**Debian 12 ARM64 — Testing Environment**
 
-- Chạy kernel Linux 7.0.0.
-- Nạp và gỡ character device driver.
+- Chạy Linux Kernel 7.0.0.
+- Nạp và gỡ kernel module.
+- Truy cập character device.
 - Biên dịch chương trình kiểm thử userspace.
-- Chạy test suite và stress test.
-- Kiểm tra kernel log bằng `dmesg`.
+- Chạy functional tests và stress tests.
+- Kiểm tra kernel log.
 
-Thư mục dự án được chia sẻ giữa hai môi trường bằng Virtio 9p. Vì vậy, không cần chép source code qua lại mỗi lần chỉnh sửa.
+### 4. Shared Directory
+
+Dự án sử dụng Virtio 9p để chia sẻ source code giữa WSL và QEMU.
+
+```text
+WSL:
+~/QuachThanhTuan_23020878_BTL
+              │
+              │ Virtio 9p
+              ▼
+QEMU Debian:
+/mnt/host
+```
+
+Nhờ cơ chế này, source code được quản lý tại WSL nhưng có thể truy cập trực tiếp từ guest.
 
 ---
 
-## 3. Cấu trúc thư mục
+## ⚙️ Hardware and Software Configuration
+
+### 1. Software Environment
+
+| Component | Version / Configuration | Role |
+|---|---|---|
+| Linux Kernel | 7.0.0 | Kernel chạy trong guest |
+| Debian | 12 ARM64 | Guest operating system |
+| QEMU | 10.2.1 | ARM64 system emulation |
+| GCC | `aarch64-linux-gnu-gcc` | Cross compilation |
+| GNU Make | Build system | Build driver và test |
+| WSL2 | Ubuntu | Development host |
+| Git | Git repository | Version control |
+
+### 2. Driver Configuration
+
+| Parameter | Description |
+|---|---|
+| Device count | 2 |
+| Device 0 | `/dev/sbpipe0` |
+| Device 1 | `/dev/sbpipe1` |
+| Default capacity | 4096 byte theo cấu hình hiện tại |
+| Atomic write limit | 64 byte |
+| Synchronization | Mutex |
+| Reader waiting | Read wait queue |
+| Writer waiting | Write wait queue |
+
+Dung lượng buffer có thể được thay đổi khi nạp module thông qua module parameter `capacity`, ví dụ:
+
+```bash
+sudo insmod driver/sbpipe.ko capacity=512
+```
+
+Giá trị thực tế cần nằm trong giới hạn mà mã nguồn driver cho phép.
+
+---
+
+## 🛠️ Technologies and Development Tools
+
+| Tool | Type | Role |
+|---|---|---|
+| C | Programming Language | Cài đặt kernel driver và test program |
+| Linux Kernel API | Kernel Development | Character device, mutex, wait queue |
+| WSL2 | Development Environment | Môi trường Linux trên Windows |
+| QEMU | System Emulator | Giả lập hệ thống ARM64 |
+| Debian 12 | Guest OS | Môi trường chạy driver |
+| GCC | Compiler | Biên dịch userspace test |
+| ARM64 Cross GCC | Cross Compiler | Build kernel module ARM64 |
+| GNU Make | Build Automation | Quản lý quá trình build |
+| pthread | Concurrency Library | Tạo các luồng kiểm thử đồng thời |
+| Git | Version Control | Quản lý source code |
+| GitHub | Repository Hosting | Lưu trữ và chia sẻ dự án |
+| Shell Script | Automation | Tự động hóa kiểm thử và demo |
+| `dmesg` | Kernel Diagnostics | Kiểm tra thông báo kernel |
+
+---
+
+## 🔬 Technical Details
+
+### 1. Character Device Architecture
+
+Linux Character Device cho phép chương trình userspace tương tác với thiết bị thông qua các system call tiêu chuẩn.
+
+Trong SBPIPE, driver cung cấp các thao tác chính:
+
+| Operation | Purpose |
+|---|---|
+| `open()` | Mở thiết bị |
+| `read()` | Đọc dữ liệu từ ring buffer |
+| `write()` | Ghi dữ liệu vào ring buffer |
+| `poll()` | Kiểm tra trạng thái sẵn sàng I/O |
+| `release()` | Đóng file và cập nhật trạng thái reader/writer |
+
+Các thao tác được liên kết với callback trong cấu trúc file operations của Linux Kernel.
+
+Quá trình truy cập:
+
+```text
+Userspace Application
+        │
+        │ open("/dev/sbpipe0")
+        ▼
+Linux VFS
+        │
+        ▼
+SBPIPE File Operations
+        │
+        ├── open()
+        ├── read()
+        ├── write()
+        ├── poll()
+        └── release()
+```
+
+Driver sử dụng cơ chế đăng ký character device của kernel để cung cấp device node cho userspace.
+
+### 2. Ring Buffer Implementation
+
+Ring buffer là cấu trúc dữ liệu có kích thước cố định, sử dụng vùng nhớ theo cơ chế vòng tròn.
+
+Mỗi thiết bị có một ring buffer độc lập.
+
+**State variables:**
+
+| Variable | Meaning |
+|---|---|
+| `head` | Vị trí ghi tiếp theo |
+| `tail` | Vị trí đọc tiếp theo |
+| `count` | Số byte hiện có |
+| `capacity` | Tổng dung lượng buffer |
+
+**Buffer invariants:**
+
+```text
+0 <= count <= capacity
+
+head < capacity
+
+tail < capacity
+```
+
+**Write operation:**
+
+```text
+          head
+            │
+            ▼
++---+---+---+---+---+---+---+---+
+| D | D | D |   |   |   | D | D |
++---+---+---+---+---+---+---+---+
+            │
+            └── Next write position
+```
+
+Khi ghi dữ liệu, `head` được cập nhật sau khi dữ liệu được đưa vào buffer.
+
+**Read operation:**
+
+```text
+          tail
+            │
+            ▼
++---+---+---+---+---+---+---+---+
+| D | D | D |   |   |   | D | D |
++---+---+---+---+---+---+---+---+
+            │
+            └── Next read position
+```
+
+Khi đọc dữ liệu, `tail` được cập nhật và số byte còn lại trong buffer giảm tương ứng.
+
+**Wrap-around:**
+
+Khi vị trí đọc hoặc ghi đến cuối buffer, chỉ số quay lại đầu vùng nhớ.
+
+```c
+index = (index + length) % capacity;
+```
+
+Điều này cho phép tái sử dụng vùng nhớ mà không cần dịch chuyển dữ liệu.
+
+### 3. Mutex Synchronization
+
+Khi nhiều tiến trình truy cập cùng một thiết bị, các biến trạng thái ring buffer có thể bị thay đổi đồng thời.
+
+Nếu không có bảo vệ, có thể xảy ra race condition.
+
+Các biến cần được bảo vệ bao gồm:
+
+- `head`
+- `tail`
+- `count`
+- Nội dung ring buffer
+- Số lượng reader và writer
+
+SBPIPE sử dụng mutex riêng cho từng thiết bị.
+
+**Synchronization model:**
+
+```text
+       Process A              Process B
+           │                      │
+           ▼                      ▼
+      mutex_lock()           mutex_lock()
+           │                      │
+           ▼                      │
+      Access Buffer               │
+           │                      │
+           ▼                      │
+      Update State                │
+           │                      │
+           ▼                      │
+      mutex_unlock()              │
+                                  ▼
+                            Acquire Mutex
+                                  │
+                                  ▼
+                             Access Buffer
+```
+
+Mutex đảm bảo tại một thời điểm chỉ có một luồng thực hiện phần cập nhật trạng thái được bảo vệ.
+
+**Why Mutex Instead of Spinlock?**
+
+Các thao tác `copy_to_user()` và `copy_from_user()` có thể gây page fault và có khả năng ngủ.
+
+Vì vậy, mutex phù hợp hơn spinlock trong các vùng xử lý có khả năng ngủ.
+
+Không được thực hiện thao tác có khả năng ngủ trong khi giữ spinlock.
+
+### 4. Wait Queue Mechanism
+
+Wait queue được sử dụng để quản lý các tiến trình đang chờ điều kiện I/O.
+
+SBPIPE có hai wait queue cho mỗi thiết bị:
+
+| Wait Queue | Purpose |
+|---|---|
+| `read_wq` | Reader chờ khi buffer rỗng |
+| `write_wq` | Writer chờ khi buffer không đủ dung lượng |
+
+**Reader waiting:**
+
+```text
+Reader calls read()
+        │
+        ▼
+ Is buffer empty?
+      /     \
+    Yes      No
+     │        │
+     ▼        ▼
+ Wait Queue  Read Data
+     │
+     ▼
+ Writer writes data
+     │
+     ▼
+ Wake up reader
+     │
+     ▼
+ Recheck condition
+     │
+     ▼
+ Read Data
+```
+
+**Writer waiting:**
+
+```text
+Writer calls write()
+        │
+        ▼
+ Is space available?
+      /       \
+    No         Yes
+     │          │
+     ▼          ▼
+ Wait Queue   Write Data
+     │
+     ▼
+ Reader consumes data
+     │
+     ▼
+ Wake up writer
+     │
+     ▼
+ Recheck condition
+     │
+     ▼
+ Write Data
+```
+
+Driver sử dụng `wait_event_interruptible()` để chờ điều kiện.
+
+Một nguyên tắc quan trọng là không giữ mutex trong khi ngủ chờ điều kiện mà một tiến trình khác cần mutex để thay đổi.
+
+Sau khi được đánh thức, tiến trình cần kiểm tra lại điều kiện vì trạng thái buffer có thể đã thay đổi.
+
+### 5. Blocking and Non-blocking I/O
+
+SBPIPE hỗ trợ hai phương thức I/O.
+
+**Blocking I/O**
+
+Khi buffer rỗng:
+
+- Reader chờ cho đến khi có dữ liệu hoặc điều kiện EOF.
+
+Khi buffer không đủ chỗ:
+
+- Writer chờ cho đến khi reader giải phóng đủ dung lượng.
+
+**Non-blocking I/O**
+
+Khi thiết bị được mở với `O_NONBLOCK`:
+
+| Operation | Condition | Result |
+|---|---|---|
+| `read()` | Buffer rỗng, chưa EOF | `EAGAIN` |
+| `write()` | Không đủ dung lượng | `EAGAIN` |
+| `read()` | Có dữ liệu | Đọc dữ liệu hiện có |
+
+Non-blocking I/O cho phép userspace chủ động quản lý thời điểm thực hiện thao tác, thay vì bị chặn chờ điều kiện.
+
+### 6. Atomic Write
+
+SBPIPE hỗ trợ atomic write đối với yêu cầu ghi có kích thước tối đa 64 byte, khi dung lượng buffer phù hợp.
+
+Mục tiêu là đảm bảo một yêu cầu ghi thuộc phạm vi hỗ trợ không bị chia nhỏ thành nhiều phần do buffer chưa đủ chỗ.
+
+Nguyên tắc xử lý:
+
+1. Xác định kích thước yêu cầu ghi.
+2. Kiểm tra dung lượng còn trống.
+3. Nếu đủ chỗ, thực hiện ghi dữ liệu.
+4. Nếu chưa đủ chỗ, writer chờ hoặc nhận `EAGAIN` tùy chế độ I/O.
+
+Đối với blocking write, driver cần chờ đủ dung lượng theo điều kiện nguyên tử trước khi đưa dữ liệu vào buffer.
+
+Đối với non-blocking write, driver không chờ và trả về `EAGAIN` nếu chưa đáp ứng được điều kiện.
+
+### 7. Polling Interface
+
+Driver hỗ trợ `poll()` để userspace có thể kiểm tra trạng thái thiết bị.
+
+Các trạng thái chính:
+
+| Event | Meaning |
+|---|---|
+| `POLLIN` | Có dữ liệu để đọc |
+| `POLLOUT` | Có dung lượng để ghi |
+| `POLLHUP` | Không còn writer |
+
+Trong callback polling, driver đăng ký các wait queue liên quan để hệ thống có thể đánh thức tiến trình khi trạng thái I/O thay đổi.
+
+Ứng dụng userspace có thể sử dụng `poll()` hoặc `select()` để theo dõi thiết bị mà không cần liên tục gọi `read()` hoặc `write()`.
+
+### 8. EOF and Module Lifetime
+
+**EOF handling**
+
+EOF được xác định dựa trên số lượng writer và trạng thái ring buffer.
+
+Khi writer cuối cùng đóng thiết bị:
+
+1. Số lượng writer được cập nhật.
+2. Reader đang chờ được đánh thức.
+3. Reader kiểm tra trạng thái thiết bị.
+4. Nếu buffer còn dữ liệu, reader tiếp tục đọc.
+5. Khi buffer rỗng và không còn writer, reader nhận EOF.
+
+Điều này đảm bảo dữ liệu đã được ghi vẫn có thể được đọc hết trước khi kết thúc luồng.
+
+**Module lifetime**
+
+Kernel module cần được giữ trong bộ nhớ khi còn file đang sử dụng callback của driver.
+
+SBPIPE sử dụng cơ chế quản lý tham chiếu module gắn với vòng đời file đang mở.
+
+Vì vậy, nếu vẫn còn file descriptor đang hoạt động, lệnh:
+
+```bash
+sudo rmmod sbpipe
+```
+
+có thể trả về:
+
+```text
+Device or resource busy
+```
+
+Đây là hành vi cần thiết để tránh giải phóng module khi vẫn còn tiến trình sử dụng thiết bị.
+
+---
+
+## 📂 Directory Structure
 
 ```text
 QuachThanhTuan_23020878_BTL/
+│
 ├── driver/
 │   ├── sbpipe.c
 │   ├── Makefile
@@ -110,25 +705,29 @@ QuachThanhTuan_23020878_BTL/
 └── README.md
 ```
 
-Chức năng các thành phần:
+### Main Source Files
 
-| File | Chức năng |
+| File | Description |
 |---|---|
-| `driver/sbpipe.c` | Mã nguồn Linux character device driver |
-| `driver/Makefile` | Biên dịch kernel module |
-| `tests/test_sbpipe.c` | Chương trình kiểm thử userspace |
-| `tests/Makefile` | Biên dịch chương trình test |
-| `scripts/run_qemu.sh` | Khởi động máy ảo QEMU từ WSL |
-| `scripts/demo_bugs.sh` | Demo các phiên bản driver có lỗi đồng bộ hóa |
-| `run_tests.sh` | Điều phối quá trình kiểm thử |
-| `logs/` | Lưu kết quả chạy test và kernel log |
-| `Makefile` | Makefile tổng của dự án |
+| `driver/sbpipe.c` | Main Linux character device driver |
+| `driver/Makefile` | Kernel module build configuration |
+| `tests/test_sbpipe.c` | Userspace functional and concurrency tests |
+| `tests/Makefile` | Test program build rules |
+| `scripts/run_qemu.sh` | QEMU ARM64 launcher for WSL |
+| `scripts/run_qemu.ps1` | PowerShell QEMU launcher |
+| `scripts/demo_bugs.sh` | Synchronization bug demonstration |
+| `run_tests.sh` | Main automated test runner |
+| `logs/` | Test outputs and kernel diagnostics |
+
+**Note:** Các file `.ko`, binary và log có thể được tạo trong quá trình build/test. Việc lưu chúng trong GitHub phụ thuộc vào cấu hình repository và mục đích bàn giao.
 
 ---
 
-## 4. Chuẩn bị môi trường WSL
+## 🚀 Build and Deployment
 
-Cài đặt các công cụ cần thiết:
+### 1. Install Development Dependencies
+
+Trên Ubuntu WSL2:
 
 ```bash
 sudo apt update
@@ -149,12 +748,14 @@ sudo apt install -y \
     rsync
 ```
 
-Kiểm tra công cụ:
+Kiểm tra compiler:
 
 ```bash
-qemu-system-aarch64 --version
 aarch64-linux-gnu-gcc --version
+qemu-system-aarch64 --version
 ```
+
+### 2. Prepare Kernel and Root Filesystem
 
 Kiểm tra kernel image:
 
@@ -168,99 +769,9 @@ Kiểm tra root filesystem:
 ls -lh ~/rootfs-arm64.img
 ```
 
-Di chuyển vào thư mục dự án:
-
-```bash
-cd ~/QuachThanhTuan_23020878_BTL
-```
-
----
-
-## 5. Khởi động QEMU ARM64
+### 3. Cross-Compile Kernel Module
 
 Từ WSL:
-
-```bash
-cd ~/QuachThanhTuan_23020878_BTL
-
-sudo ./scripts/run_qemu.sh
-```
-
-Script sử dụng kernel image và root filesystem đã chuẩn bị trên WSL.
-
-Cấu hình máy ảo:
-
-- Machine: `virt`
-- CPU: `cortex-a57`
-- CPU count: 4
-- RAM: 2048 MB
-- Architecture: ARM64
-
-Sau khi máy ảo khởi động, đăng nhập Debian 12 bằng tài khoản đã cấu hình trong root filesystem.
-
-Kiểm tra kernel:
-
-```bash
-uname -a
-uname -r
-uname -m
-nproc
-```
-
-Kết quả cần xác nhận:
-
-```text
-Kernel: Linux 7.0.0
-Architecture: aarch64
-CPU count: 4
-```
-
----
-
-## 6. Mount thư mục dự án vào QEMU
-
-Trong Debian guest:
-
-```bash
-sudo mkdir -p /mnt/host
-```
-
-Mount thư mục chia sẻ:
-
-```bash
-sudo mount -t 9p \
-    -o trans=virtio,version=9p2000.L \
-    hostshare /mnt/host
-```
-
-Truy cập dự án:
-
-```bash
-cd /mnt/host
-```
-
-Kiểm tra:
-
-```bash
-ls -la
-ls driver
-ls tests
-ls scripts
-```
-
-Sau khi mount thành công, `/mnt/host` truy cập trực tiếp thư mục dự án trên WSL.
-
-**Lưu ý:** Nếu khởi động lại QEMU, cần mount lại thư mục chia sẻ trước khi chạy test.
-
----
-
-## 7. Biên dịch driver
-
-Driver phải được biên dịch tương thích với kernel Linux 7.0.0 ARM64 của máy ảo.
-
-Có thể cross-compile trên WSL bằng kernel build tree Linux 7.0.
-
-Ví dụ:
 
 ```bash
 cd ~/QuachThanhTuan_23020878_BTL
@@ -275,37 +786,49 @@ Kiểm tra module:
 
 ```bash
 file driver/sbpipe.ko
-```
 
-Kiểm tra thông tin module:
-
-```bash
 modinfo driver/sbpipe.ko
-```
 
-Kiểm tra phiên bản kernel trong module:
-
-```bash
 modinfo driver/sbpipe.ko | grep vermagic
 ```
 
-Phiên bản module phải tương thích với kernel đang chạy trong Debian guest.
+**Important:** Module cần được build với kernel build tree tương ứng với Linux 7.0.0 ARM64 đang chạy trong QEMU.
 
-**Quan trọng:** Không sử dụng kernel headers của WSL để tạo module dành cho QEMU ARM64. Kernel WSL và kernel guest là hai môi trường khác nhau.
+Không sử dụng kernel headers mặc định của WSL để build module cho guest ARM64.
 
----
-
-## 8. Biên dịch chương trình kiểm thử
-
-Chương trình `test_sbpipe` là chương trình userspace sử dụng pthreads để kiểm tra hoạt động đồng thời của driver.
-
-Trong Debian guest:
+### 4. Start QEMU ARM64
 
 ```bash
+cd ~/QuachThanhTuan_23020878_BTL
+
+sudo ./scripts/run_qemu.sh
+```
+
+Sau khi Debian guest khởi động, đăng nhập vào hệ thống.
+
+### 5. Mount Shared Project Directory
+
+Trong Debian:
+
+```bash
+sudo mkdir -p /mnt/host
+
+sudo mount -t 9p \
+    -o trans=virtio,version=9p2000.L \
+    hostshare /mnt/host
+
 cd /mnt/host
 ```
 
-Biên dịch:
+Kiểm tra:
+
+```bash
+ls -la
+```
+
+### 6. Compile Userspace Test
+
+Trong Debian guest:
 
 ```bash
 gcc -Wall -Wextra -O2 -pthread \
@@ -317,66 +840,101 @@ Kiểm tra binary:
 
 ```bash
 file tests/test_sbpipe
+
 ldd tests/test_sbpipe
 ```
 
-Việc biên dịch chương trình test trực tiếp trong Debian giúp binary sử dụng thư viện C tương thích với guest.
+Nên biên dịch binary trong guest để tránh lỗi không tương thích GLIBC giữa WSL và Debian.
 
-Trước đây, binary biên dịch trong WSL có thể gặp lỗi:
+### 7. Load Driver Manually
 
-```text
-GLIBC_2.38 not found
+```bash
+sudo insmod driver/sbpipe.ko
 ```
 
-Do đó, với môi trường hiện tại, nên biên dịch `test_sbpipe` bên trong Debian QEMU.
+Kiểm tra thiết bị:
+
+```bash
+ls -l /dev/sbpipe0 /dev/sbpipe1
+```
+
+Kiểm tra module:
+
+```bash
+lsmod | grep sbpipe
+```
+
+Kiểm tra parameter:
+
+```bash
+cat /sys/module/sbpipe/parameters/capacity
+```
+
+Gỡ module:
+
+```bash
+sudo rmmod sbpipe
+```
 
 ---
 
-## 9. Chạy bộ kiểm thử chính
+## 🧪 Testing and Verification
 
-Script `run_tests.sh` tự động thực hiện các bước cần thiết để kiểm tra driver.
+### 1. Testing Strategy
 
-Các công việc chính:
+Bộ kiểm thử được chia thành các nhóm chức năng:
 
-1. Kiểm tra quyền root.
-2. Kiểm tra tài nguyên và file cần thiết.
-3. Kiểm tra trạng thái module.
-4. Nạp `sbpipe.ko`.
-5. Kiểm tra khả năng unload module khi thiết bị còn đang mở.
-6. Chạy chương trình kiểm thử userspace.
-7. Chạy các bài kiểm thử chức năng và đồng thời.
-8. Gỡ module sau khi kiểm thử.
-9. Kiểm tra kernel log.
-10. Tổng hợp kết quả PASS/FAIL.
+| Test Category | Verification Objective |
+|---|---|
+| Device Initialization | Kiểm tra đăng ký thiết bị và device node |
+| Device Isolation | Kiểm tra tính độc lập của hai thiết bị |
+| FIFO Ordering | Kiểm tra thứ tự dữ liệu |
+| Ring Buffer | Kiểm tra wrap-around và quản lý dung lượng |
+| Stream Behavior | Kiểm tra thao tác seek không được hỗ trợ |
+| Blocking I/O | Kiểm tra tiến trình chờ điều kiện |
+| Non-blocking I/O | Kiểm tra phản hồi `EAGAIN` |
+| Atomic Write | Kiểm tra tính nguyên tử của thao tác ghi |
+| Polling | Kiểm tra trạng thái sẵn sàng đọc/ghi |
+| EOF | Kiểm tra trạng thái kết thúc luồng |
+| Concurrent I/O | Kiểm tra nhiều reader và writer |
+| Module Lifecycle | Kiểm tra khả năng unload module |
+| Stress Testing | Kiểm tra độ ổn định dưới tải đồng thời |
+| Kernel Diagnostics | Kiểm tra warning và lỗi kernel |
 
-### 9.1. Kiểm thử nhanh
+### 2. Quick Test
+
+Chạy trong Debian guest:
 
 ```bash
 sudo ./run_tests.sh --no-build --quick
 ```
 
-`--quick` giảm thời gian stress test xuống 5 giây, thích hợp khi kiểm tra nhanh sau khi chỉnh sửa.
+Chế độ này giảm thời gian stress test xuống khoảng 5 giây theo cấu hình hiện tại.
 
-### 9.2. Kiểm thử đầy đủ
+Phù hợp để kiểm tra nhanh sau khi chỉnh sửa driver.
+
+### 3. Full Test
 
 ```bash
 sudo ./run_tests.sh --no-build
 ```
 
-Theo cấu hình mặc định, stress test chạy trong 65 giây.
+Thời gian stress test mặc định theo cấu hình hiện tại là 65 giây.
 
-### 9.3. Tùy chọn của script
+Chế độ full test được sử dụng để đánh giá tổng thể driver.
 
-| Tùy chọn | Ý nghĩa |
+### 4. Available Options
+
+| Option | Description |
 |---|---|
-| `--no-build` | Sử dụng driver và binary đã biên dịch |
-| `--quick` | Chạy stress test nhanh |
-| `--stress-secs=N` | Cấu hình thời gian stress test |
-| `--help` | Hiển thị hướng dẫn sử dụng |
+| `--no-build` | Sử dụng module và binary đã biên dịch |
+| `--quick` | Chạy stress test ngắn |
+| `--stress-secs=N` | Thiết lập thời gian stress test |
+| `--help` | Hiển thị hướng dẫn |
 
-Việc chạy test cần quyền root vì script thao tác với kernel module, device node và kernel log.
+### 5. Inspect Test Results
 
-### 9.4. Kiểm tra kết quả
+Lọc các dòng PASS/FAIL:
 
 ```bash
 grep -E '^\[(PASS|FAIL)\]|FINAL RESULT' \
@@ -395,7 +953,7 @@ Xem kernel log:
 cat logs/latest_dmesg.log
 ```
 
-Kết quả mong muốn:
+Kết quả thành công có thể được tổng hợp theo dạng:
 
 ```text
 [PASS] TC-01
@@ -405,30 +963,51 @@ Kết quả mong muốn:
 FINAL RESULT: ALL TESTS PASSED
 ```
 
-Số lượng test case thực tế được xác định bởi phiên bản `run_tests.sh` và `tests/test_sbpipe.c` đang sử dụng.
+Số lượng và tên test case phụ thuộc vào phiên bản cuối cùng của `tests/test_sbpipe.c` và `run_tests.sh`.
 
 ---
 
-## 10. Demo phát hiện lỗi đồng bộ hóa
+## 🐛 Synchronization Bug Demonstration
 
-Ngoài module chuẩn, dự án có các phiên bản driver được cấu hình để cố tình tạo lỗi nhằm đánh giá khả năng phát hiện lỗi của bộ kiểm thử.
+### 1. Purpose
 
-Các chế độ demo hiện tại:
+Một mục tiêu quan trọng của dự án là đánh giá không chỉ khả năng hoạt động của driver chuẩn mà còn khả năng phát hiện lỗi đồng bộ hóa.
 
-| Bug mode | Mô tả |
-|---|---|
-| `nolock` | Thiếu bảo vệ mutex khi truy cập dữ liệu dùng chung |
-| `sleep_lock` | Ngủ trong khi vẫn giữ mutex |
+Để thực hiện điều này, dự án sử dụng các phiên bản kernel module được cấu hình cố tình chứa lỗi.
 
-Script sử dụng:
+Các phiên bản này giúp kiểm tra liệu test suite có thể phát hiện hành vi không đúng khi cơ chế bảo vệ dữ liệu dùng chung bị triển khai sai hay không.
 
-```text
-scripts/demo_bugs.sh
-```
+### 2. Implemented Bug Modes
 
-### 10.1. Chạy demo
+| Bug Mode | Description | Expected Problem |
+|---|---|---|
+| `nolock` | Thiếu bảo vệ mutex | Race condition, sai trạng thái buffer |
+| `sleep_lock` | Ngủ trong khi vẫn giữ mutex | Deadlock hoặc tiến trình bị treo |
 
-Trong Debian:
+### 3. `nolock` — Missing Synchronization
+
+Ở chế độ này, một số thao tác truy cập trạng thái dùng chung không được bảo vệ bằng mutex.
+
+Khi nhiều tiến trình cùng đọc và ghi, các thao tác có thể xen kẽ không đúng thứ tự.
+
+Các hậu quả có thể bao gồm:
+
+- Sai lệch trạng thái ring buffer.
+- Mất dữ liệu.
+- Dữ liệu bị đọc sai.
+- Kết quả không nhất quán khi chạy đồng thời.
+
+### 4. `sleep_lock` — Sleeping While Holding Mutex
+
+Ở chế độ này, driver cố tình giữ mutex trong khi thực hiện thao tác có khả năng ngủ.
+
+Nếu tiến trình khác cần mutex để thay đổi điều kiện chờ, hệ thống có thể xảy ra deadlock.
+
+Bug này minh họa tầm quan trọng của việc tổ chức đúng trình tự khóa, mở khóa và chờ điều kiện trong kernel driver.
+
+### 5. Run Bug Demonstration
+
+Trong Debian guest:
 
 ```bash
 cd /mnt/host
@@ -436,204 +1015,65 @@ cd /mnt/host
 sudo ./scripts/demo_bugs.sh --no-build
 ```
 
-Script sử dụng các module đã biên dịch sẵn:
+Các module được sử dụng:
 
 ```text
 driver/sbpipe_nolock.ko
 driver/sbpipe_sleep_lock.ko
 ```
 
-### 10.2. Kiểm tra kết quả demo
+### 6. Inspect Bug Demonstration Log
 
 ```bash
 cat logs/buggy_demo.log
 ```
 
-Các thông báo `[EXPECTED FAIL]` thể hiện test đã phát hiện hành vi sai hoặc trường hợp bị timeout ở phiên bản driver cố tình chứa lỗi.
+Các thông báo `[EXPECTED FAIL]` biểu thị một trường hợp kiểm thử đã phát hiện hành vi sai hoặc tình huống lỗi dự kiến trong biến thể driver cố tình chứa bug.
 
-### 10.3. Lưu ý sau demo
+**Important:** Biến thể `sleep_lock` có thể khiến tiến trình bị treo. Sau demo, nên khởi động lại QEMU trước khi chạy kiểm thử driver chuẩn.
 
-Phiên bản `sleep_lock` có thể khiến tiến trình bị treo do deadlock.
-
-Vì vậy, sau khi demo:
-
-1. Tắt máy ảo.
-2. Khởi động lại QEMU.
-3. Mount lại thư mục dự án.
-4. Chạy lại bộ kiểm thử với driver chuẩn.
-
-Không sử dụng kết quả từ phiên bản driver cố tình chứa lỗi làm kết quả kiểm thử cuối cùng.
+Kết quả demo bug không được sử dụng thay thế kết quả kiểm thử của `sbpipe.ko`.
 
 ---
 
-## 11. Thiết kế đồng bộ hóa
+## 📊 Experimental Results and Logs
 
-### 11.1. Ring buffer
+### 1. Test Result Evaluation
 
-Mỗi thiết bị có một ring buffer riêng.
+Kết quả kiểm thử cần được đánh giá trên nhiều khía cạnh:
 
-Các biến trạng thái chính:
+| Evaluation | Expected Observation |
+|---|---|
+| Device Initialization | Hai thiết bị được khởi tạo đúng |
+| Device Isolation | Dữ liệu giữa hai thiết bị độc lập |
+| FIFO | Dữ liệu đọc đúng thứ tự |
+| Ring Buffer | Không vượt quá dung lượng buffer |
+| Blocking I/O | Tiến trình chờ đúng điều kiện |
+| Non-blocking I/O | Trả về `EAGAIN` khi chưa sẵn sàng |
+| Atomic Write | Đáp ứng điều kiện ghi nguyên tử được hỗ trợ |
+| Poll | Phản ánh trạng thái đọc/ghi |
+| EOF | Reader nhận EOF sau khi dữ liệu đã hết và không còn writer |
+| Concurrent I/O | Không xuất hiện sai lệch dữ liệu ngoài dự kiến |
+| Module Lifecycle | Module không bị unload khi còn file đang mở |
+| Kernel Diagnostics | Không có warning hoặc lỗi kernel do driver gây ra |
 
-- `head`: vị trí ghi tiếp theo.
-- `tail`: vị trí đọc tiếp theo.
-- `count`: số byte hiện có.
-- `capacity`: dung lượng buffer.
-
-Các bất biến:
-
-```text
-0 <= count <= capacity
-head < capacity
-tail < capacity
-```
-
-Khi `head` hoặc `tail` đến cuối buffer, vị trí sẽ quay lại đầu buffer.
-
-### 11.2. Mutex
-
-Mỗi thiết bị sử dụng một mutex riêng để bảo vệ các trạng thái dùng chung.
-
-Mutex bảo vệ:
-
-- Ring buffer.
-- `head`.
-- `tail`.
-- `count`.
-- Số lượng reader.
-- Số lượng writer.
-
-Việc sử dụng mutex phù hợp vì các thao tác `copy_to_user()` và `copy_from_user()` có thể gây page fault và ngủ.
-
-Không được gọi các thao tác có khả năng ngủ trong khi giữ spinlock.
-
-### 11.3. Wait queue
-
-Mỗi thiết bị sử dụng hai wait queue:
-
-- `read_wq`: chờ khi buffer rỗng.
-- `write_wq`: chờ khi buffer đầy.
-
-Khi writer ghi dữ liệu thành công, reader được đánh thức.
-
-Khi reader giải phóng chỗ trong buffer, writer được đánh thức.
-
-Trình tự đồng bộ hóa:
-
-1. Kiểm tra điều kiện dưới mutex.
-2. Nhả mutex trước khi ngủ.
-3. Chờ bằng `wait_event_interruptible()`.
-4. Khi tỉnh, lấy lại mutex.
-5. Kiểm tra lại điều kiện trước khi thao tác.
-
-### 11.4. Ghi nguyên tử
-
-Các thao tác ghi có kích thước không vượt quá 64 byte được xử lý nguyên tử theo thiết kế của driver.
-
-Driver chờ đủ dung lượng trống trước khi ghi, tránh tình trạng một lần ghi bị chia nhỏ do buffer chưa đủ chỗ.
-
-### 11.5. Blocking và non-blocking
-
-Với chế độ blocking:
-
-- Reader chờ khi buffer rỗng.
-- Writer chờ khi buffer đầy.
-
-Với `O_NONBLOCK`:
-
-- Đọc khi không có dữ liệu trả về `-EAGAIN`.
-- Ghi khi không có chỗ trống trả về `-EAGAIN`.
-
-### 11.6. Poll
-
-Driver hỗ trợ `poll()` để thông báo trạng thái:
-
-- Có dữ liệu để đọc.
-- Có chỗ trống để ghi.
-- Không còn writer và đầu đọc có thể nhận `EPOLLHUP`.
-
-### 11.7. EOF và giải phóng module
-
-Khi writer cuối cùng đóng thiết bị, reader được đánh thức và có thể nhận EOF khi buffer đã được đọc hết.
-
-Module không thể được unload khi vẫn còn file đang mở.
-
----
-
-## 12. Nạp và gỡ module thủ công
-
-Các lệnh sau được sử dụng khi cần kiểm tra driver riêng biệt.
-
-Nạp module:
-
-```bash
-sudo insmod driver/sbpipe.ko
-```
-
-Nạp với dung lượng buffer tùy chỉnh:
-
-```bash
-sudo insmod driver/sbpipe.ko capacity=512
-```
-
-Kiểm tra thiết bị:
-
-```bash
-ls -l /dev/sbpipe0 /dev/sbpipe1
-```
-
-Kiểm tra tham số:
-
-```bash
-cat /sys/module/sbpipe/parameters/capacity
-```
-
-Kiểm tra module:
-
-```bash
-lsmod | grep sbpipe
-```
-
-Xem kernel log:
-
-```bash
-dmesg | tail -n 20
-```
-
-Gỡ module:
-
-```bash
-sudo rmmod sbpipe
-```
-
-Nếu vẫn còn file đang mở, thao tác gỡ module có thể thất bại với lỗi:
-
-```text
-Device or resource busy
-```
-
-Đây là hành vi cần thiết để tránh giải phóng module khi vẫn còn tiến trình sử dụng thiết bị.
-
----
-
-## 13. Log và kết quả kiểm thử
-
-Các log được lưu trong thư mục:
+### 2. Log Organization
 
 ```text
 logs/
+│
+├── latest_test_run.log
+├── latest_dmesg.log
+└── buggy_demo.log
 ```
 
-Các file quan trọng:
+Các log có vai trò:
 
-| File | Nội dung |
-|---|---|
-| `latest_test_run.log` | Kết quả kiểm thử gần nhất |
-| `latest_dmesg.log` | Kernel log của lần kiểm thử gần nhất |
-| `buggy_demo.log` | Kết quả demo driver cố tình chứa lỗi |
-| `test_run_*.log` | Log theo từng lần chạy |
-| `dmesg_*.log` | Kernel log theo từng lần chạy |
+- `latest_test_run.log`: kết quả test runner.
+- `latest_dmesg.log`: thông báo kernel được thu thập.
+- `buggy_demo.log`: kết quả demo biến thể driver có lỗi.
 
-Kiểm tra lỗi:
+### 3. Kernel Warning Check
 
 ```bash
 grep -nE \
@@ -642,137 +1082,101 @@ grep -nE \
     logs/latest_dmesg.log
 ```
 
-Kết quả cuối cùng cần thể hiện:
+Việc kiểm tra kernel log là cần thiết vì một test userspace có thể kết thúc mà chưa phản ánh đầy đủ những vấn đề xảy ra trong kernel.
 
-- Các test case đạt yêu cầu.
-- Stress test hoàn thành.
-- Module được unload thành công.
-- Không có kernel warning hoặc lỗi nghiêm trọng do driver gây ra.
+Kết quả cuối cùng nên được xác nhận bằng cả test summary, trạng thái unload module và kernel diagnostics.
 
 ---
 
-## 14. Một số lỗi thường gặp
+## 🚧 Known Limitations
 
-| Hiện tượng | Nguyên nhân và cách xử lý |
+### 1. Current Limitations
+
+- Driver hoạt động trong phạm vi môi trường Linux Kernel và cấu hình QEMU ARM64 đã thiết lập.
+- Atomic write tối đa 64 byte phụ thuộc vào dung lượng buffer thực tế.
+- Stress test có thể phát hiện nhiều lỗi đồng bộ hóa nhưng không chứng minh tuyệt đối rằng driver không có race condition trong mọi tình huống.
+- Các biến thể `nolock` và `sleep_lock` được sử dụng cho mục đích minh họa lỗi, không dùng trong vận hành bình thường.
+- Kết quả test cần được đánh giá theo đúng phiên bản source code và cấu hình build tương ứng.
+
+### 2. Future Improvements
+
+Các hướng phát triển có thể xem xét:
+
+- Mở rộng test suite với nhiều tình huống concurrency phức tạp hơn.
+- Bổ sung kiểm thử dài hạn với nhiều cấu hình buffer.
+- Kiểm thử trên nhiều phiên bản kernel Linux.
+- Tăng cường kiểm tra race condition bằng các công cụ hỗ trợ debug kernel.
+- Bổ sung cơ chế thống kê số lần read/write và trạng thái buffer.
+- Cải thiện tự động hóa build, test và thu thập log.
+- Đánh giá hiệu năng khi có nhiều reader và writer cùng hoạt động.
+
+---
+
+## 📚 References
+
+**Linux Kernel Documentation**
+
+[1] Linux Kernel Documentation, *Linux Device Drivers — Character Devices*.  
+https://docs.kernel.org/driver-api/char/index.html
+
+[2] Linux Kernel Documentation, *The Linux Kernel API*.  
+https://docs.kernel.org/core-api/kernel-api.html
+
+[3] Linux Kernel Documentation, *Mutex Design*.  
+https://docs.kernel.org/locking/mutex-design.html
+
+[4] Linux Kernel Documentation, *Wait Queue*.  
+https://docs.kernel.org/
+
+[5] Linux Kernel Documentation, *VFS — Virtual Filesystem*.  
+https://docs.kernel.org/filesystems/vfs.html
+
+[6] Linux Kernel Documentation, *Kernel Hacking and Locking*.  
+https://docs.kernel.org/kernel-hacking/locking.html
+
+**Development Tools**
+
+[7] QEMU Documentation, *System Emulation*.  
+https://www.qemu.org/docs/master/system/
+
+[8] Debian Documentation.  
+https://www.debian.org/doc/
+
+[9] GNU Compiler Collection Documentation.  
+https://gcc.gnu.org/onlinedocs/
+
+[10] Git Documentation.  
+https://git-scm.com/doc
+
+[11] GitHub Documentation.  
+https://docs.github.com/
+
+---
+
+## 👨‍💻 Author
+
+**Quách Thanh Tuấn**
+
+| Information | Details |
 |---|---|
-| `Invalid module format` | Module không tương thích kernel guest; kiểm tra `vermagic` |
-| `GLIBC_2.38 not found` | Binary test không tương thích userspace; biên dịch lại trong Debian |
-| `No such file or directory` với `/dev/sbpipe0` | Module chưa được nạp hoặc device node chưa được tạo |
-| `Device or resource busy` khi `rmmod` | Vẫn còn file đang mở |
-| `bad interpreter` hoặc `^M` | Script có line ending Windows; dùng `dos2unix` |
-| `Permission denied` | Thiếu quyền root |
-| Không thấy `/mnt/host` | Chưa mount 9p hoặc mount thất bại |
-| Kernel build báo thiếu build tree | Truyền đúng `KDIR` tới kernel Linux 7.0 |
-| Binary test không chạy | Kiểm tra kiến trúc bằng `file` và thư viện bằng `ldd` |
-| Deadlock khi demo | Reboot QEMU trước khi chạy driver chuẩn |
+| Student ID | 23020878 |
+| University | University of Engineering and Technology — VNU |
+| Faculty | Electronics and Telecommunications |
+| Course | Lập trình điều khiển thiết bị |
+| Academic Year | 2026–2027 |
+| Project | SBPIPE — Linux Character Device Driver |
+
+**GitHub Repository:**  
+[https://github.com/TuanZcode/QuachThanhTuan_23020878_BTL](https://github.com/TuanZcode/QuachThanhTuan_23020878_BTL)
 
 ---
 
-## 15. Quy trình chạy dự án từ đầu đến cuối
+<p align="center">
+  <b>SBPIPE — Linux Character Device Driver</b><br>
+  Ring Buffer · Mutex Synchronization · Wait Queues · Concurrent I/O
+</p>
 
-### Bước 1: WSL – Khởi động QEMU
-
-```bash
-cd ~/QuachThanhTuan_23020878_BTL
-sudo ./scripts/run_qemu.sh
-```
-
-### Bước 2: Debian – Mount thư mục dự án
-
-```bash
-sudo mkdir -p /mnt/host
-
-sudo mount -t 9p \
-    -o trans=virtio,version=9p2000.L \
-    hostshare /mnt/host
-
-cd /mnt/host
-```
-
-### Bước 3: Biên dịch chương trình test nếu cần
-
-```bash
-gcc -Wall -Wextra -O2 -pthread \
-    tests/test_sbpipe.c \
-    -o tests/test_sbpipe
-```
-
-### Bước 4: Chạy test nhanh
-
-```bash
-sudo ./run_tests.sh --no-build --quick
-```
-
-### Bước 5: Demo lỗi đồng bộ hóa
-
-```bash
-sudo ./scripts/demo_bugs.sh --no-build
-```
-
-Sau demo `sleep_lock`, reboot QEMU và mount lại thư mục.
-
-### Bước 6: Chạy test chuẩn cuối cùng
-
-```bash
-sudo ./run_tests.sh --no-build
-```
-
-Kiểm tra mã thoát:
-
-```bash
-echo $?
-```
-
-Mã `0` biểu thị script hoàn thành với kết quả thành công.
-
-### Bước 7: Kiểm tra log
-
-```bash
-grep -E '^\[(PASS|FAIL)\]|FINAL RESULT' \
-    logs/latest_test_run.log
-
-cat logs/latest_dmesg.log
-```
-
----
-
-## 16. GitHub
-
-Repository:
-
-https://github.com/TuanZcode/QuachThanhTuan_23020878_BTL
-
-Các lệnh cập nhật source code:
-
-```bash
-cd ~/QuachThanhTuan_23020878_BTL
-
-git status
-
-git add .
-
-git commit -m "Update SBPIPE driver and test suite"
-
-git push origin main
-```
-
-Kiểm tra nhánh hiện tại:
-
-```bash
-git branch --show-current
-```
-
-Nếu nhánh mặc định không phải `main`, sử dụng đúng tên nhánh khi push.
-
----
-
-## 17. Kết luận
-
-Dự án SBPIPE xây dựng Linux Character Device Driver mô phỏng cơ chế pipe, sử dụng ring buffer để lưu trữ dữ liệu và mutex cùng wait queue để đồng bộ hóa hoạt động đọc/ghi đồng thời.
-
-Driver cung cấp hai thiết bị độc lập `/dev/sbpipe0` và `/dev/sbpipe1`, hỗ trợ blocking I/O, non-blocking I/O, poll, EOF và kiểm soát vòng đời module.
-
-Quá trình phát triển và kiểm thử được thực hiện trên môi trường QEMU ARM64 với kernel Linux 7.0.0. Bộ kiểm thử userspace được sử dụng để kiểm tra chức năng, đồng thời và khả năng xử lý lỗi. Các phiên bản driver cố tình chứa lỗi đồng bộ hóa được sử dụng để đánh giá khả năng phát hiện lỗi của test suite.
-
-**Tác giả:** `23020878_QuachThanhTuan_UET`  
-**Repository:** `TuanZcode/QuachThanhTuan_23020878_BTL`
+<p align="center">
+  <i>Final Project — Lập trình điều khiển thiết bị</i><br>
+  <i>University of Engineering and Technology — VNU Hanoi</i>
+</p>
