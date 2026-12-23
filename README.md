@@ -838,13 +838,33 @@ dmesg | grep -Ei 'BUG|WARNING|Oops|lockdep|KASAN|UBSAN'
 
 ---
 
-## 16. TÀI LIỆU THAM KHẢO
+## 16. Tài liệu tham khảo
 
-1. Linux Kernel Documentation – https://docs.kernel.org/
-2. Linux Device Drivers, Third Edition – Jonathan Corbet, Alessandro Rubini, Greg Kroah-Hartman.
-3. Linux Kernel Source Code – https://github.com/torvalds/linux
-4. QEMU Documentation – https://www.qemu.org/docs/master/
-5. GNU Compiler Collection – https://gcc.gnu.org/
+[1] Trường Đại học Công nghệ, Đại học Quốc gia Hà Nội, *Tài liệu thực hành Lập trình điều khiển thiết bị*, Khoa Điện tử Viễn thông, Hà Nội, Việt Nam.
+
+[2] H. G. Hung, *Slide bài giảng và mã nguồn tham khảo (Reference Code) môn Lập trình điều khiển thiết bị*, học phần ELT3297, Khoa Điện tử Viễn thông, Trường Đại học Công nghệ, Đại học Quốc gia Hà Nội, Hà Nội, Việt Nam.
+
+[3] J. Corbet, A. Rubini, and G. Kroah-Hartman, *Linux Device Drivers*, 3rd ed. Sebastopol, CA, USA: O’Reilly Media, 2005.
+
+[4] The Linux Kernel Documentation, “Building External Modules.” [Online]. Available: https://docs.kernel.org/kbuild/modules.html.
+
+[5] The Linux Kernel Documentation, “Driver Basics.” [Online]. Available: https://docs.kernel.org/driver-api/basics.html.
+
+[6] The Linux Kernel Documentation, “The Linux Device Model.” [Online]. Available: https://docs.kernel.org/driver-api/driver-model/.
+
+[7] The Linux Kernel Documentation, “Mutex Design.” [Online]. Available: https://docs.kernel.org/locking/mutex-design.html.
+
+[8] The Linux Kernel Documentation, “Runtime Lock Dependency Validator (lockdep).” [Online]. Available: https://docs.kernel.org/locking/lockdep-design.html.
+
+[9] The Linux Kernel Documentation, “Kernel Memory Allocation Guide.” [Online]. Available: https://docs.kernel.org/core-api/memory-allocation.html.
+
+[10] Linux man-pages project, “pipe(7) – Overview of Pipes and FIFOs.” [Online]. Available: https://man7.org/linux/man-pages/man7/pipe.7.html.
+
+[11] Linux man-pages project, “read(2) – Read from a File Descriptor.” [Online]. Available: https://man7.org/linux/man-pages/man2/read.2.html.
+
+[12] Linux man-pages project, “poll(2) – Monitor File Descriptors for Readiness.” [Online]. Available: https://man7.org/linux/man-pages/man2/poll.2.html.
+
+[13] QEMU Project, *QEMU System Emulation User’s Guide*. [Online]. Available: https://www.qemu.org/docs/master/system/.
 
 ---
 
