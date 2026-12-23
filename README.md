@@ -18,10 +18,10 @@
 </p>
 
 <p align="center">
-  Sinh viên thực hiện: Quách Thanh Tuấn  
-  Mã sinh viên: 23020878  
-  Lớp học phần: ELT3297_1  
-  Học kỳ: I – Năm học 2026–2027
+  <strong>Sinh viên thực hiện:</strong> Quách Thanh Tuấn<br>
+  <strong>Mã sinh viên:</strong> 23020878<br>
+  <strong>Lớp học phần:</strong> ELT3297_1<br>
+  <strong>Học kỳ:</strong> I – Năm học 2026–2027
 </p>
 
 ---
