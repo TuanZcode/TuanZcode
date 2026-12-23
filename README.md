@@ -138,7 +138,7 @@ Wait Queue được sử dụng để xử lý các trường hợp:
 ## 4. CÁC CHỨC NĂNG CHÍNH
 
 | Chức năng | Mô tả |
-|---|---|
+|:---|:---|
 | Character Device | Cung cấp hai thiết bị ký tự độc lập |
 | Ring Buffer | Lưu trữ dữ liệu theo FIFO |
 | `open()` | Mở thiết bị |
@@ -158,26 +158,26 @@ Driver sử dụng `stream_open()` để thiết lập cơ chế truy cập dạ
 
 ## 5. MÔI TRƯỜNG PHÁT TRIỂN VÀ KIỂM THỬ
 
-| Thành phần | Thông số |
-|---|---|
-| Hệ điều hành máy chủ | Windows 11 |
-| Môi trường Linux | WSL2 Ubuntu |
-| Kiến trúc máy chủ | x86_64 |
-| Công cụ ảo hóa | QEMU 10.2.1 |
-| Machine | `virt` |
-| CPU giả lập | Cortex-A57 |
-| Số CPU | 4 vCPU |
-| RAM cấp phát | 2048 MB |
-| Tăng tốc | TCG |
-| Hệ điều hành máy ảo | Debian GNU/Linux 12 |
-| Kiến trúc máy ảo | ARM64 (aarch64) |
-| Linux Kernel | 7.0.0 |
-| Cross Compiler | aarch64-linux-gnu-gcc |
-| Phiên bản Cross Compiler | 15.2.0 |
-| Giao thức chia sẻ thư mục | Virtio 9p |
-| Phiên bản giao thức | 9p2000.L |
-| Dung lượng Ring Buffer mặc định | 4096 byte/thiết bị |
-| Số thiết bị | 2 |
+| Nhóm thông số | Thành phần | Giá trị |
+|:---|:---|:---|
+| Máy chủ | Hệ điều hành | Windows 11 |
+| Máy chủ | Môi trường Linux | WSL2 Ubuntu |
+| Máy chủ | Kiến trúc | x86_64 |
+| Ảo hóa | Công cụ | QEMU 10.2.1 |
+| Ảo hóa | Machine | `virt` |
+| Ảo hóa | CPU | Cortex-A57 |
+| Ảo hóa | Số lượng CPU | 4 vCPU |
+| Ảo hóa | Bộ nhớ RAM | 2048 MB |
+| Ảo hóa | Phương thức tăng tốc | TCG |
+| Máy ảo | Hệ điều hành | Debian GNU/Linux 12 |
+| Máy ảo | Kiến trúc | ARM64 (aarch64) |
+| Máy ảo | Linux Kernel | 7.0.0 |
+| Biên dịch | Cross Compiler | `aarch64-linux-gnu-gcc` |
+| Biên dịch | Phiên bản Compiler | 15.2.0 |
+| Kết nối | Giao thức chia sẻ | Virtio 9p |
+| Kết nối | Phiên bản giao thức | 9p2000.L |
+| Driver | Số thiết bị | 2 |
+| Driver | Dung lượng Ring Buffer mặc định | 4096 byte/thiết bị |
 
 ---
 
@@ -210,18 +210,19 @@ QuachThanhTuan_23020878_LTDKTB/
 
 ### Mô tả các thành phần
 
-| Tệp/thư mục | Chức năng |
-|---|---|
+| Thành phần | Vai trò |
+|:---|:---|
 | `driver/sbpipe.c` | Mã nguồn Linux Character Device Driver |
-| `driver/Makefile` | Biên dịch Kernel Module |
-| `tests/test_sbpipe.c` | Chương trình kiểm thử chức năng |
+| `driver/Makefile` | Cấu hình biên dịch Kernel Module |
+| `tests/test_sbpipe.c` | Chương trình kiểm thử 16 test case |
 | `scripts/run_qemu.sh` | Khởi chạy máy ảo QEMU |
-| `scripts/demo_bugs.sh` | Trình diễn các phiên bản driver có lỗi |
-| `docs/TEST_CASES.md` | Mô tả chi tiết các test case |
+| `scripts/demo_bugs.sh` | Trình diễn hai phiên bản driver có lỗi |
+| `docs/TEST_CASES.md` | Tài liệu mô tả các test case |
 | `logs/` | Lưu kết quả và log kiểm thử |
-| `run_tests.sh` | Tự động thực hiện bộ kiểm thử chính |
-| `run_capacity_test.sh` | Kiểm thử dung lượng Ring Buffer |
-| `Makefile` | Các mục tiêu biên dịch của dự án |
+| `run_tests.sh` | Tự động chạy bộ kiểm thử chính và quản lý vòng đời module |
+| `run_capacity_test.sh` | Kiểm thử các mức dung lượng Ring Buffer |
+| `Makefile` | Các mục tiêu biên dịch tổng thể |
+| `README.md` | Tài liệu hướng dẫn dự án |
 
 ---
 
@@ -352,7 +353,7 @@ Thời gian stress mặc định của bộ kiểm thử là 65 giây.
 ### 9.4. Danh sách 16 test case
 
 | Test case | Nội dung kiểm thử |
-|---|---|
+|:---:|:---|
 | TC-01 | Kiểm tra thiết bị và thao tác mở |
 | TC-02 | Kiểm tra đọc và ghi dữ liệu |
 | TC-03 | Kiểm tra tính độc lập và FIFO |
@@ -462,45 +463,42 @@ Việc thay đổi dung lượng giúp đánh giá:
 
 Bộ kiểm thử chính được thiết kế với 16 test case, bao phủ các chức năng cơ bản, cơ chế đồng bộ hóa, xử lý lỗi và kiểm thử đồng thời.
 
-| Chỉ tiêu | Kết quả |
-|---|---:|
+| Chỉ tiêu | Giá trị |
+|:---|---:|
 | Tổng số test case | 16 |
 | Số test PASS | 16 |
 | Số test FAIL | 0 |
-| Kết quả | PASS |
+| Tỷ lệ thành công | 100% |
+| Kết quả tổng thể | PASS |
 
 ### 12.2. Kết quả kiểm thử đồng thời TC-14
 
 TC-14 thực hiện kiểm thử đồng thời với nhiều tiến trình đọc và ghi trong thời gian 65 giây.
 
-Thông số thực nghiệm:
-
-| Thông số | Kết quả |
-|---|---:|
-| Số Writer | 4 |
-| Số Reader | 4 |
-| Kích thước mỗi packet | 32 byte |
-| Thời gian kiểm thử | 65 giây |
-| Tổng packet ghi | 1.389.644 |
-| Tổng packet đọc | 1.389.644 |
-| Tổng byte ghi | 44.468.608 byte |
-| Tổng byte đọc | 44.468.608 byte |
-| Tính toàn vẹn dữ liệu | MATCH |
+| Nhóm thông số | Chỉ tiêu | Kết quả |
+|:---|:---|---:|
+| Cấu hình | Số Writer | 4 |
+| Cấu hình | Số Reader | 4 |
+| Cấu hình | Kích thước packet | 32 byte |
+| Thời gian | Thời gian kiểm thử | 65 giây |
+| Dữ liệu | Tổng packet ghi | 1.389.644 |
+| Dữ liệu | Tổng packet đọc | 1.389.644 |
+| Dữ liệu | Tổng byte ghi | 44.468.608 byte |
+| Dữ liệu | Tổng byte đọc | 44.468.608 byte |
+| Đối chiếu | Tính toàn vẹn dữ liệu | MATCH |
 
 Kết quả cho thấy số lượng dữ liệu ghi và đọc khớp nhau trong lần thực nghiệm được ghi nhận.
 
 ### 12.3. Kiểm tra trạng thái Kernel
 
-Trong quá trình kiểm thử, log Kernel được sử dụng để kiểm tra các dấu hiệu bất thường như:
-
-- Kernel Oops.
-- BUG.
-- WARNING.
-- Lockdep.
-- KASAN.
-- UBSAN.
-
-Kết quả kiểm tra log của lần chạy được ghi nhận không xuất hiện các cảnh báo và lỗi nêu trên.
+| Thành phần kiểm tra | Ý nghĩa | Kết quả ghi nhận |
+|:---|:---|:---:|
+| Kernel Oops | Lỗi nghiêm trọng trong Kernel | Không phát hiện |
+| BUG | Phát hiện lỗi nội bộ Kernel | Không phát hiện |
+| WARNING | Cảnh báo Kernel | Không phát hiện |
+| Lockdep | Phát hiện vấn đề khóa và đồng bộ | Không phát hiện |
+| KASAN | Phát hiện lỗi truy cập bộ nhớ | Không phát hiện |
+| UBSAN | Phát hiện hành vi không xác định | Không phát hiện |
 
 ---
 
@@ -546,69 +544,278 @@ Tên tệp trên là ví dụ cho lần chạy kiểm thử được ghi nhận 
 
 ## 14. XỬ LÝ LỖI THƯỜNG GẶP
 
-### 14.1. Không tìm thấy thiết bị `/dev/sbpipe0`
+Phần này tổng hợp các sự cố có thể phát sinh trong quá trình biên dịch, khởi chạy QEMU, kết nối thư mục chia sẻ và thực hiện kiểm thử SBPIPE.
 
-Kiểm tra thiết bị:
+### 14.1. Không tìm thấy thiết bị `/dev/sbpipe0` hoặc `/dev/sbpipe1`
 
-```bash
-ls -l /dev/sbpipe*
-```
+| Nội dung | Mô tả |
+|:---|:---|
+| Biểu hiện | `No such file or directory` khi truy cập `/dev/sbpipe0` hoặc `/dev/sbpipe1`. |
+| Nguyên nhân | Kernel Module chưa được nạp, quá trình khởi tạo Character Device thất bại hoặc thiết bị chưa được tạo trong `/dev`. |
+| Kiểm tra | `ls -l /dev/sbpipe*` |
+| Kiểm tra module | `lsmod \| grep sbpipe` |
+| Khắc phục | Kiểm tra log Kernel bằng `dmesg \| tail -n 50`, sau đó kiểm tra lại quá trình khởi tạo module và script kiểm thử. |
 
-Kiểm tra module:
+Lưu ý: Trong quy trình chạy bộ kiểm thử chính, `run_tests.sh` tự quản lý việc nạp và gỡ module. Không cần tự thực hiện `insmod` hoặc `rmmod`.
 
-```bash
-lsmod | grep sbpipe
-```
+### 14.2. Kernel Module không tương thích với Kernel đang chạy
 
-Lưu ý: Trong quy trình kiểm thử chính, `run_tests.sh` tự quản lý việc nạp và gỡ module.
+| Nội dung | Mô tả |
+|:---|:---|
+| Biểu hiện | `Invalid module format` khi nạp module. |
+| Nguyên nhân | Module được biên dịch bằng Kernel Header hoặc cấu hình Kernel không tương ứng với Kernel đang chạy trong máy ảo. |
+| Kiểm tra Kernel | `uname -r` |
+| Kiểm tra module | `modinfo driver/sbpipe.ko` |
+| Khắc phục | Biên dịch lại module với đúng Kernel Source và cấu hình ARM64 tương ứng với Kernel trong QEMU. |
 
-### 14.2. Không tìm thấy Kernel Build Directory
-
-Kiểm tra đường dẫn Kernel Source:
-
-```bash
-ls -ld $HOME/linux-7.0
-```
-
-Kiểm tra cấu hình build:
-
-```bash
-ls $HOME/linux-7.0/Makefile
-```
-
-### 14.3. Không thể truy cập thư mục chia sẻ
-
-Kiểm tra mount:
-
-```bash
-mount | grep /mnt/host
-```
-
-Nếu chưa mount, thực hiện lại:
-
-```bash
-sudo mount -t 9p -o trans=virtio,version=9p2000.L hostshare /mnt/host
-```
-
-### 14.4. Không thể chạy script
-
-Cấp quyền thực thi:
-
-```bash
-chmod +x run_tests.sh scripts/run_qemu.sh scripts/demo_bugs.sh run_capacity_test.sh
-```
-
-### 14.5. Kiểm tra thông tin Kernel
+Kiểm tra phiên bản Kernel:
 
 ```bash
 uname -a
 ```
 
-### 14.6. Kiểm tra thông tin kiến trúc
+### 14.3. Không tìm thấy Kernel Build Directory
+
+| Nội dung | Mô tả |
+|:---|:---|
+| Biểu hiện | `No such file or directory: /lib/modules/$(uname -r)/build`. |
+| Nguyên nhân | Máy ảo chưa có thư mục chứa Kernel Header hoặc liên kết `build` tương ứng với Kernel đang chạy. |
+| Kiểm tra | `ls -l /lib/modules/$(uname -r)/build` |
+| Khắc phục | Sử dụng Kernel Source đã chuẩn bị trên máy chủ WSL2 để biên dịch module trước khi chạy QEMU. |
+
+Kiểm tra thư mục Kernel Source trên WSL2:
 
 ```bash
-uname -m
+ls -ld $HOME/linux-7.0
 ```
+
+Kiểm tra Makefile của Kernel Source:
+
+```bash
+ls $HOME/linux-7.0/Makefile
+```
+
+Biên dịch module trên WSL2:
+
+```bash
+make prebuilt-all KDIR=$HOME/linux-7.0 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
+```
+
+### 14.4. Không tìm thấy trình biên dịch Cross Compiler
+
+| Nội dung | Mô tả |
+|:---|:---|
+| Biểu hiện | `aarch64-linux-gnu-gcc: command not found`. |
+| Nguyên nhân | Chưa cài đặt Cross Compiler hoặc chương trình biên dịch chưa nằm trong biến môi trường `PATH`. |
+| Kiểm tra | `which aarch64-linux-gnu-gcc` |
+| Khắc phục | Cài đặt gói `gcc-aarch64-linux-gnu` trên Ubuntu WSL2. |
+
+Cài đặt:
+
+```bash
+sudo apt install -y gcc-aarch64-linux-gnu
+```
+
+Kiểm tra phiên bản:
+
+```bash
+aarch64-linux-gnu-gcc --version
+```
+
+### 14.5. Không thể khởi chạy QEMU
+
+| Nội dung | Mô tả |
+|:---|:---|
+| Biểu hiện | `qemu-system-aarch64: command not found` hoặc QEMU thoát ngay sau khi khởi chạy. |
+| Nguyên nhân | Chưa cài QEMU, thiếu file Kernel/Image hoặc cấu hình khởi chạy trong script không chính xác. |
+| Kiểm tra | `qemu-system-aarch64 --version` |
+| Khắc phục | Cài đặt QEMU và kiểm tra các đường dẫn Kernel, ổ đĩa và tham số trong `scripts/run_qemu.sh`. |
+
+Cài đặt QEMU:
+
+```bash
+sudo apt install -y qemu-system-arm
+```
+
+Kiểm tra phiên bản:
+
+```bash
+qemu-system-aarch64 --version
+```
+
+### 14.6. Không thể kết nối thư mục chia sẻ Virtio 9p
+
+| Nội dung | Mô tả |
+|:---|:---|
+| Biểu hiện | `mount: special device hostshare does not exist` hoặc lỗi mount filesystem 9p. |
+| Nguyên nhân | QEMU chưa cấu hình chia sẻ thư mục, tên share không khớp hoặc máy ảo chưa hỗ trợ thành phần 9p cần thiết. |
+| Kiểm tra | `mount \| grep 9p` |
+| Khắc phục | Kiểm tra tham số chia sẻ thư mục trong `scripts/run_qemu.sh`, bảo đảm tên share là `hostshare` và mount đúng phiên bản giao thức. |
+
+Tạo thư mục mount:
+
+```bash
+sudo mkdir -p /mnt/host
+```
+
+Thực hiện mount:
+
+```bash
+sudo mount -t 9p -o trans=virtio,version=9p2000.L hostshare /mnt/host
+```
+
+Kiểm tra kết quả:
+
+```bash
+mount | grep /mnt/host
+```
+
+### 14.7. Không tìm thấy thư mục dự án sau khi mount
+
+| Nội dung | Mô tả |
+|:---|:---|
+| Biểu hiện | `cd: /mnt/host/QuachThanhTuan_23020878_LTDKTB: No such file or directory`. |
+| Nguyên nhân | Thư mục dự án được chia sẻ trực tiếp vào `/mnt/host` thay vì nằm trong một thư mục con hoặc đường dẫn mount không đúng. |
+| Kiểm tra | `ls -la /mnt/host` |
+| Khắc phục | Xác định cấu trúc thư mục thực tế rồi truy cập đúng đường dẫn. |
+
+Nếu dự án nằm trực tiếp trong thư mục mount:
+
+```bash
+cd /mnt/host
+```
+
+Nếu dự án nằm trong thư mục con:
+
+```bash
+cd /mnt/host/QuachThanhTuan_23020878_LTDKTB
+```
+
+### 14.8. Không có quyền thực thi script
+
+| Nội dung | Mô tả |
+|:---|:---|
+| Biểu hiện | `Permission denied` khi chạy `run_tests.sh`, `run_qemu.sh` hoặc `demo_bugs.sh`. |
+| Nguyên nhân | Các script chưa được cấp quyền thực thi hoặc thư mục chia sẻ không cho phép thực thi theo cách hiện tại. |
+| Kiểm tra | `ls -l run_tests.sh scripts/` |
+| Khắc phục | Cấp quyền thực thi cho các script. |
+
+Cấp quyền:
+
+```bash
+chmod +x run_tests.sh scripts/run_qemu.sh scripts/demo_bugs.sh run_capacity_test.sh
+```
+
+Nếu vẫn gặp lỗi do quyền thực thi trên thư mục chia sẻ, có thể gọi script thông qua Bash:
+
+```bash
+sudo bash ./run_tests.sh --no-build
+```
+
+### 14.9. Không tìm thấy chương trình kiểm thử
+
+| Nội dung | Mô tả |
+|:---|:---|
+| Biểu hiện | `No such file or directory` khi script chạy chương trình `tests/test_sbpipe`. |
+| Nguyên nhân | Chưa biên dịch chương trình kiểm thử hoặc file thực thi chưa nằm đúng vị trí. |
+| Kiểm tra | `ls -l tests/test_sbpipe` |
+| Khắc phục | Biên dịch lại chương trình kiểm thử bằng GCC trong máy ảo Debian ARM64. |
+
+Biên dịch:
+
+```bash
+gcc -Wall -Wextra -O2 -pthread tests/test_sbpipe.c -o tests/test_sbpipe
+```
+
+Kiểm tra file:
+
+```bash
+file tests/test_sbpipe
+```
+
+### 14.10. Bộ kiểm thử không thể nạp hoặc gỡ Kernel Module
+
+| Nội dung | Mô tả |
+|:---|:---|
+| Biểu hiện | Script báo lỗi khi nạp module, gỡ module hoặc không thể tiếp tục các test case. |
+| Nguyên nhân | Module đang được tiến trình sử dụng, thiết bị chưa đóng, module không tương thích hoặc quá trình kiểm thử trước chưa kết thúc sạch. |
+| Kiểm tra tiến trình | `ps aux \| grep test_sbpipe` |
+| Kiểm tra module | `lsmod \| grep sbpipe` |
+| Kiểm tra log | `dmesg \| tail -n 80` |
+| Khắc phục | Kiểm tra tiến trình còn hoạt động, trạng thái file thiết bị và thông báo lỗi trong log trước khi chạy lại script. |
+
+Không nên cố gắng gỡ module khi vẫn còn tiến trình đang sử dụng thiết bị.
+
+### 14.11. Kiểm thử bị treo tại Blocking Read hoặc Blocking Write
+
+| Nội dung | Mô tả |
+|:---|:---|
+| Biểu hiện | Tiến trình không tiếp tục khi đọc bộ đệm rỗng hoặc ghi vào bộ đệm đầy. |
+| Nguyên nhân | Có thể liên quan đến điều kiện đánh thức Wait Queue, trạng thái bộ đệm hoặc lỗi đồng bộ hóa trong phiên bản driver đang chạy. |
+| Kiểm tra tiến trình | `ps -ef \| grep test_sbpipe` |
+| Kiểm tra log Kernel | `dmesg \| tail -n 100` |
+| Khắc phục | Kiểm tra điều kiện chờ, điều kiện đánh thức và thứ tự cập nhật trạng thái Ring Buffer trong `read()` và `write()`. |
+
+Cần bảo đảm tiến trình đang chờ được đánh thức khi bộ đệm chuyển từ rỗng sang có dữ liệu hoặc từ đầy sang còn chỗ trống.
+
+### 14.12. Lỗi dữ liệu khi kiểm thử đồng thời
+
+| Nội dung | Mô tả |
+|:---|:---|
+| Biểu hiện | Số byte ghi và đọc không khớp, packet bị sai hoặc kết quả kiểm tra checksum thất bại. |
+| Nguyên nhân | Có thể xuất hiện Race Condition, cập nhật sai `head`/`tail`, lỗi xử lý dữ liệu hoặc thiếu đồng bộ hóa. |
+| Kiểm tra | Xem kết quả TC-14 và thông tin packet trong log kiểm thử. |
+| Khắc phục | Kiểm tra vùng bảo vệ Mutex, thao tác cập nhật Ring Buffer và tính nguyên tử của các lần ghi dữ liệu. |
+
+Cần đặc biệt kiểm tra cơ chế Atomic Write đối với các lần ghi có kích thước không vượt quá giới hạn quy định.
+
+### 14.13. Kiểm thử báo lỗi `Invalid argument` hoặc `Operation not permitted`
+
+| Nội dung | Mô tả |
+|:---|:---|
+| Biểu hiện | Script trả về `Invalid argument`, `Operation not permitted` hoặc lỗi quyền truy cập. |
+| Nguyên nhân | Tham số truyền vào không hợp lệ, người dùng không đủ quyền hoặc cấu hình thiết bị không đúng. |
+| Kiểm tra quyền | `id` |
+| Kiểm tra tham số | Đọc thông báo lỗi và tham số trong script tương ứng. |
+| Khắc phục | Sử dụng đúng tham số, đúng môi trường và quyền thực thi theo yêu cầu của script. |
+
+### 14.14. Phát hiện Kernel WARNING, Oops hoặc lỗi đồng bộ hóa
+
+| Nội dung | Mô tả |
+|:---|:---|
+| Biểu hiện | Log xuất hiện `WARNING`, `BUG`, `Oops`, `possible circular locking dependency` hoặc thông báo bất thường từ Kernel. |
+| Nguyên nhân | Có thể do lỗi truy cập bộ nhớ, sai quy trình khóa Mutex, giải phóng tài nguyên không đúng hoặc lỗi trong quá trình đồng bộ hóa. |
+| Kiểm tra | `dmesg \| tail -n 150` |
+| Khắc phục | Xác định vị trí phát sinh lỗi từ log Kernel, kiểm tra lại đường đi thực thi trong driver và chạy lại các test case liên quan. |
+
+Xem log Kernel:
+
+```bash
+dmesg | tail -n 150
+```
+
+Lọc các cảnh báo thường gặp:
+
+```bash
+dmesg | grep -Ei 'BUG|WARNING|Oops|lockdep|KASAN|UBSAN'
+```
+
+### 14.15. Bảng tổng hợp lệnh chẩn đoán nhanh
+
+| Mục đích | Lệnh |
+|:---|:---|
+| Kiểm tra Kernel | `uname -a` |
+| Kiểm tra kiến trúc | `uname -m` |
+| Kiểm tra module | `lsmod \| grep sbpipe` |
+| Kiểm tra thiết bị | `ls -l /dev/sbpipe*` |
+| Kiểm tra QEMU | `qemu-system-aarch64 --version` |
+| Kiểm tra Compiler | `aarch64-linux-gnu-gcc --version` |
+| Kiểm tra thư mục mount | `mount \| grep /mnt/host` |
+| Kiểm tra chương trình test | `file tests/test_sbpipe` |
+| Kiểm tra tiến trình test | `ps aux \| grep test_sbpipe` |
+| Xem log Kernel | `dmesg \| tail -n 100` |
+| Lọc cảnh báo Kernel | `dmesg \| grep -Ei 'BUG\|WARNING\|Oops'` |
+| Xem danh sách log | `ls -lh logs/` |
 
 ---
 
