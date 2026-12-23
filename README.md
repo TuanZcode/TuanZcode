@@ -1,198 +1,199 @@
 # SBPIPE — Character Device với Ring Buffer và Đồng bộ hóa
 
-**Bài tập lớn cuối học phần: Lập trình điều khiển thiết bị**
-
 <p align="center">
-<strong>ĐẠI HỌC QUỐC GIA HÀ NỘI</strong><br>
-<strong>TRƯỜNG ĐẠI HỌC CÔNG NGHỆ</strong><br>
-Khoa Điện tử Viễn thông
+  <strong>TRƯỜNG ĐẠI HỌC CÔNG NGHỆ – ĐHQGHN</strong><br>
+  <strong>KHOA ĐIỆN TỬ VIỄN THÔNG</strong>
 </p>
 
 <p align="center">
-<img src="https://img.shields.io/badge/Linux-Kernel%20Driver-blue?logo=linux" alt="Linux Kernel Driver">
-<img src="https://img.shields.io/badge/Architecture-ARM64-green" alt="ARM64">
-<img src="https://img.shields.io/badge/QEMU-10.2.1-orange" alt="QEMU">
-<img src="https://img.shields.io/badge/Test-16%20Test%20Cases-brightgreen" alt="16 Test Cases">
+  <img src="https://img.shields.io/badge/Platform-Linux%20Kernel-blue?style=flat-square">
+  <img src="https://img.shields.io/badge/Architecture-ARM64-green?style=flat-square">
+  <img src="https://img.shields.io/badge/Kernel-7.0.0-orange?style=flat-square">
+  <img src="https://img.shields.io/badge/Test%20Cases-16-success?style=flat-square">
+  <img src="https://img.shields.io/badge/Language-C-informational?style=flat-square">
+</p>
+
+<p align="center">
+  **Đồ án học phần: LẬP TRÌNH ĐIỀU KHIỂN THIẾT BỊ**
+</p>
+
+<p align="center">
+  **Sinh viên thực hiện:** Quách Thanh Tuấn<br>
+  **Mã sinh viên:** 23020878<br>
+  **Lớp học phần:** ELT3297_1<br>
+  **Học kỳ:** I – Năm học 2026–2027
 </p>
 
 ---
 
-## 1. Thông tin dự án
+## 📑 MỤC LỤC TỔNG QUÁT
 
-| Hạng mục | Thông tin |
-|---|---|
-| Tên dự án | SBPIPE |
-| Đề tài | Character Device với Ring Buffer và Đồng bộ hóa |
-| Học phần | Lập trình điều khiển thiết bị |
-| Mã học phần | ELT3297_1 |
-| Học kỳ | I, năm học 2026–2027 |
-| Sinh viên | **Quách Thanh Tuấn** |
-| Mã sinh viên | 23020878 |
-| Lớp | ELT3297_1 |
-| Giảng viên hướng dẫn | TS. Hoàng Gia Hưng |
-| Giảng viên hướng dẫn | ThS. Dương Minh Ngọc |
-| Đơn vị | Khoa Điện tử Viễn thông – Trường Đại học Công nghệ, ĐHQGHN |
+| STT | Nội dung | Truy cập |
+|:---:|---|:---:|
+| 01 | [Giới thiệu đề tài](#-1-giới-thiệu-đề-tài) | Nhấn vào |
+| 02 | [Mục tiêu thực hiện](#-2-mục-tiêu-thực-hiện) | Nhấn vào |
+| 03 | [Kiến trúc và nguyên lý hoạt động](#-3-kiến-trúc-và-nguyên-lý-hoạt-động) | Nhấn vào |
+| 04 | [Các chức năng chính](#-4-các-chức-năng-chính) | Nhấn vào |
+| 05 | [Môi trường phát triển và kiểm thử](#-5-môi-trường-phát-triển-và-kiểm-thử) | Nhấn vào |
+| 06 | [Cấu trúc thư mục dự án](#-6-cấu-trúc-thư-mục-dự-án) | Nhấn vào |
+| 07 | [Cài đặt và biên dịch](#-7-cài-đặt-và-biên-dịch) | Nhấn vào |
+| 08 | [Khởi chạy QEMU và kết nối thư mục](#-8-khởi-chạy-qemu-và-kết-nối-thư-mục) | Nhấn vào |
+| 09 | [Chạy bộ kiểm thử tự động](#-9-chạy-bộ-kiểm-thử-tự-động) | Nhấn vào |
+| 10 | [Kiểm thử các phiên bản lỗi](#-10-kiểm-thử-các-phiên-bản-lỗi) | Nhấn vào |
+| 11 | [Kiểm thử dung lượng Ring Buffer](#-11-kiểm-thử-dung-lượng-ring-buffer) | Nhấn vào |
+| 12 | [Kết quả thực nghiệm](#-12-kết-quả-thực-nghiệm) | Nhấn vào |
+| 13 | [Log kiểm thử](#-13-log-kiểm-thử) | Nhấn vào |
+| 14 | [Xử lý lỗi thường gặp](#-14-xử-lý-lỗi-thường-gặp) | Nhấn vào |
+| 15 | [Hạn chế và hướng phát triển](#-15-hạn-chế-và-hướng-phát-triển) | Nhấn vào |
+| 16 | [Tài liệu tham khảo](#-16-tài-liệu-tham-khảo) | Nhấn vào |
 
-## 2. Giới thiệu
+### ⚡ Truy cập nhanh
 
-**SBPIPE** là Linux Character Device Driver mô phỏng cơ chế truyền dữ liệu dạng Pipe thông qua cấu trúc dữ liệu **Ring Buffer (bộ đệm vòng)**.
+- [Chạy toàn bộ 16 test case](#chạy-toàn-bộ-16-test-case)
+- [Chạy kiểm thử phiên bản nolock](#kiểm-thử-các-phiên-bản-lỗi)
+- [Chạy kiểm thử phiên bản sleep_lock](#kiểm-thử-các-phiên-bản-lỗi)
+- [Kiểm tra kết quả TC-01 đến TC-16](#-12-kết-quả-thực-nghiệm)
+- [Kiểm tra log thực nghiệm](#-13-log-kiểm-thử)
+- [Kiểm thử dung lượng bộ đệm](#-11-kiểm-thử-dung-lượng-ring-buffer)
+
+---
+
+## 📌 1. GIỚI THIỆU ĐỀ TÀI
+
+SBPIPE là một Linux Character Device Driver được xây dựng nhằm tìm hiểu cơ chế lập trình điều khiển thiết bị trong nhân Linux.
 
 Driver cung cấp hai thiết bị ký tự độc lập:
 
 - `/dev/sbpipe0`
 - `/dev/sbpipe1`
 
-Các tiến trình có thể trao đổi dữ liệu thông qua hai thao tác chuẩn `read()` và `write()`. Dữ liệu được xử lý theo nguyên tắc FIFO (*First In, First Out*), nghĩa là dữ liệu được ghi trước sẽ được đọc trước.
+Mỗi thiết bị sử dụng một Ring Buffer riêng để lưu trữ dữ liệu. Các tiến trình có thể thực hiện thao tác đọc và ghi thông qua giao diện file thông thường của Linux.
 
-Dự án tập trung vào các nội dung quan trọng trong lập trình nhân Linux:
+Để bảo đảm an toàn khi nhiều tiến trình cùng truy cập, driver sử dụng Mutex và Wait Queue để đồng bộ hóa các thao tác đọc, ghi và chờ dữ liệu.
 
-- Xây dựng và đăng ký Character Device Driver.
-- Quản lý dữ liệu bằng Ring Buffer.
-- Đồng bộ hóa truy cập đồng thời bằng Mutex.
-- Tổ chức tiến trình chờ và đánh thức bằng Wait Queue.
-- Hỗ trợ chế độ Blocking và Non-blocking.
-- Xử lý tín hiệu, EOF, lỗi truy cập bộ nhớ và sự kiện Poll.
-- Kiểm thử tính toàn vẹn dữ liệu khi nhiều tiến trình đọc và ghi đồng thời.
-- Kiểm chứng khả năng phát hiện lỗi đồng bộ hóa thông qua các biến thể driver có lỗi.
+Dự án được biên dịch và kiểm thử trên môi trường QEMU ARM64 chạy Debian GNU/Linux 12 với Linux Kernel 7.0.0.
 
-## 3. Kiến trúc và nguyên lý hoạt động
+**Repository:**  
+https://github.com/TuanZcode/QuachThanhTuan_23020878_LTDKTB
+
+---
+
+## 🎯 2. MỤC TIÊU THỰC HIỆN
+
+Các mục tiêu chính của đề tài:
+
+1. Tìm hiểu cấu trúc và nguyên lý hoạt động của Linux Character Device Driver.
+2. Xây dựng driver hỗ trợ nhiều thiết bị ký tự độc lập.
+3. Cài đặt Ring Buffer để lưu trữ dữ liệu theo cơ chế FIFO.
+4. Sử dụng Mutex để bảo vệ dữ liệu khi có nhiều tiến trình truy cập đồng thời.
+5. Sử dụng Wait Queue để triển khai cơ chế đọc và ghi có chờ.
+6. Hỗ trợ các chế độ Blocking và Non-blocking I/O.
+7. Triển khai giao diện `poll()` để theo dõi trạng thái thiết bị.
+8. Xây dựng bộ kiểm thử tự động gồm 16 test case.
+9. Thử nghiệm các phiên bản driver có chủ đích chứa lỗi đồng bộ hóa.
+
+---
+
+## ⚙️ 3. KIẾN TRÚC VÀ NGUYÊN LÝ HOẠT ĐỘNG
 
 ### 3.1. Kiến trúc tổng thể
 
-Mỗi thiết bị SBPIPE được quản lý bởi một cấu trúc dữ liệu `struct sbpipe_dev` riêng biệt.
+Hệ thống được tổ chức thành các thành phần:
 
-Cấu trúc dữ liệu chính:
+- **User Space:** Các chương trình ứng dụng thực hiện đọc và ghi dữ liệu.
+- **Character Device Interface:** Cung cấp giao diện `/dev/sbpipe0` và `/dev/sbpipe1`.
+- **SBPIPE Driver:** Xử lý các thao tác `open()`, `read()`, `write()`, `poll()` và `release()`.
+- **Ring Buffer:** Lưu trữ dữ liệu trung gian.
+- **Synchronization:** Sử dụng Mutex và Wait Queue để đồng bộ hóa truy cập.
 
-```c
-struct sbpipe_dev {
-    struct cdev cdev;
-    struct device *device;
+### 3.2. Ring Buffer
 
-    struct mutex lock;
+Mỗi thiết bị sở hữu một Ring Buffer độc lập với dung lượng mặc định 4096 byte.
 
-    wait_queue_head_t read_wq;
-    wait_queue_head_t write_wq;
+Ring Buffer sử dụng hai chỉ số:
 
-    u8 *buf;
+- `head`: Vị trí ghi dữ liệu tiếp theo.
+- `tail`: Vị trí đọc dữ liệu tiếp theo.
 
-    size_t capacity;
-    size_t head;
-    size_t tail;
-    size_t count;
+Dữ liệu được xử lý theo nguyên tắc FIFO (First In, First Out).
 
-    unsigned int readers;
-    unsigned int writers;
-};
-```
-
-Chức năng chính của các thành phần:
-
-| Thành phần | Chức năng |
-|---|---|
-| `cdev` | Quản lý thiết bị ký tự |
-| `device` | Quản lý đối tượng thiết bị trong Linux |
-| `lock` | Mutex bảo vệ dữ liệu dùng chung |
-| `read_wq` | Hàng đợi chờ dành cho tiến trình đọc |
-| `write_wq` | Hàng đợi chờ dành cho tiến trình ghi |
-| `buf` | Vùng nhớ lưu trữ dữ liệu |
-| `capacity` | Dung lượng tối đa của Ring Buffer |
-| `head` | Vị trí ghi tiếp theo |
-| `tail` | Vị trí đọc tiếp theo |
-| `count` | Số byte dữ liệu hiện có |
-| `readers` | Số file đang mở có quyền đọc |
-| `writers` | Số file đang mở có quyền ghi |
-
-Hai thiết bị `/dev/sbpipe0` và `/dev/sbpipe1` có Ring Buffer, Mutex và Wait Queue độc lập. Vì vậy, dữ liệu của hai thiết bị không ảnh hưởng lẫn nhau.
-
-### 3.2. Nguyên lý Ring Buffer
-
-Ring Buffer lưu trữ dữ liệu trong một vùng nhớ có dung lượng cố định. Khi chỉ số đọc hoặc ghi đi đến cuối vùng nhớ, chỉ số sẽ quay lại vị trí đầu tiên.
-
-Các điều kiện bất biến:
-
-```text
-0 <= count <= capacity
-
-0 <= head, tail < capacity
-
-head = (tail + count) % capacity
-
-available = capacity - count
-```
-
-Trong đó:
-
-- `head`: vị trí ghi dữ liệu tiếp theo.
-- `tail`: vị trí đọc dữ liệu tiếp theo.
-- `count`: số byte đang được lưu trữ.
-- `available`: dung lượng còn trống.
+Khi chỉ số đạt cuối vùng nhớ, nó quay trở lại vị trí đầu tiên, tạo thành bộ đệm vòng.
 
 ### 3.3. Cơ chế đồng bộ hóa
 
-Driver sử dụng hai cơ chế chính.
-
 **Mutex**
 
-Mỗi thiết bị có một Mutex riêng để bảo vệ các thao tác truy cập và cập nhật Ring Buffer. Mutex được lựa chọn thay vì Spinlock vì quá trình sao chép dữ liệu giữa không gian người dùng và nhân Linux có thể phát sinh page fault và cần ngủ.
+Mutex bảo vệ các thao tác truy cập và cập nhật trạng thái Ring Buffer, tránh Race Condition khi nhiều tiến trình đọc và ghi đồng thời.
 
 **Wait Queue**
 
-Hai hàng đợi chờ được sử dụng:
+Wait Queue được sử dụng để xử lý các trường hợp:
 
-- `read_wq`: tiến trình đọc chờ khi bộ đệm rỗng nhưng vẫn còn writer.
-- `write_wq`: tiến trình ghi chờ khi bộ đệm không còn đủ dung lượng.
+- Tiến trình đọc phải chờ khi bộ đệm đang rỗng.
+- Tiến trình ghi phải chờ khi bộ đệm đã đầy.
+- Tiến trình được đánh thức khi trạng thái bộ đệm thay đổi.
 
-Trình tự đồng bộ hóa:
+### 3.4. Luồng hoạt động
 
-1. Tiến trình lấy Mutex.
-2. Kiểm tra điều kiện đọc hoặc ghi.
-3. Nếu chưa thỏa mãn, nhả Mutex.
-4. Chờ trên Wait Queue.
-5. Khi được đánh thức, lấy lại Mutex.
-6. Kiểm tra lại điều kiện trước khi tiếp tục.
+1. Tiến trình mở thiết bị bằng `open()`.
+2. Driver xác định thiết bị tương ứng.
+3. Tiến trình ghi dữ liệu thông qua `write()`.
+4. Dữ liệu được đưa vào Ring Buffer.
+5. Wait Queue đánh thức tiến trình đang chờ đọc.
+6. Tiến trình đọc dữ liệu thông qua `read()`.
+7. Khi dữ liệu được lấy ra, vùng đệm được giải phóng.
+8. Tiến trình ghi đang chờ có thể tiếp tục hoạt động.
+9. Khi đóng thiết bị, driver xử lý trạng thái file và tài nguyên liên quan.
 
-Cách tổ chức này giúp tránh việc giữ Mutex trong khi ngủ và hạn chế các lỗi tranh chấp dữ liệu hoặc deadlock.
+---
 
-### 3.4. Các chức năng hỗ trợ
+## 🔧 4. CÁC CHỨC NĂNG CHÍNH
 
 | Chức năng | Mô tả |
 |---|---|
-| FIFO | Đảm bảo thứ tự dữ liệu |
-| Blocking | Chờ khi chưa đủ điều kiện đọc hoặc ghi |
-| `O_NONBLOCK` | Không chờ; trả về `EAGAIN` khi thao tác chưa thể tiếp tục |
-| Atomic Write | Đảm bảo tính nguyên tử đối với thao tác ghi không quá 64 byte theo điều kiện dung lượng |
-| EOF | Trả về 0 khi không còn writer và bộ đệm đã rỗng |
-| `poll()` | Hỗ trợ kiểm tra trạng thái sẵn sàng đọc và ghi |
-| Signal | Cho phép ngắt thao tác đang chờ |
-| `EFAULT` | Xử lý con trỏ người dùng không hợp lệ |
-| `stream_open()` | Thiết lập chế độ hoạt động dạng luồng, không hỗ trợ truy cập theo vị trí |
+| Character Device | Cung cấp hai thiết bị ký tự độc lập |
+| Ring Buffer | Lưu trữ dữ liệu theo FIFO |
+| `open()` | Mở thiết bị |
+| `read()` | Đọc dữ liệu từ bộ đệm |
+| `write()` | Ghi dữ liệu vào bộ đệm |
+| `release()` | Đóng thiết bị |
+| Blocking I/O | Chờ khi bộ đệm rỗng hoặc đầy |
+| Non-blocking I/O | Trả về ngay khi không thể thực hiện thao tác |
+| `poll()` | Theo dõi khả năng đọc và ghi |
+| Mutex | Bảo vệ dữ liệu khi truy cập đồng thời |
+| Wait Queue | Đồng bộ hóa các tiến trình đang chờ |
+| EOF | Xử lý trạng thái kết thúc dữ liệu khi không còn writer |
 
-## 4. Môi trường phát triển và kiểm thử
+Driver sử dụng `stream_open()` để thiết lập cơ chế truy cập dạng luồng, không hỗ trợ truy cập dữ liệu theo vị trí.
 
-Dự án được phát triển trên WSL2 Ubuntu và kiểm thử trong máy ảo QEMU ARM64 chạy Debian GNU/Linux 12.
+---
 
-| Hạng mục | Cấu hình |
+## 💻 5. MÔI TRƯỜNG PHÁT TRIỂN VÀ KIỂM THỬ
+
+| Thành phần | Thông số |
 |---|---|
-| Hệ điều hành máy chủ | Windows 11 kết hợp WSL2 |
-| Môi trường phát triển | Ubuntu trên WSL2 |
-| Kernel máy chủ | Linux 6.18.58.1-microsoft-standard-WSL2 |
+| Hệ điều hành máy chủ | Windows 11 |
+| Môi trường Linux | WSL2 Ubuntu |
 | Kiến trúc máy chủ | x86_64 |
-| CPU máy chủ | Intel Core i5-11400H |
-| QEMU | 10.2.1 |
-| Kiến trúc máy ảo | ARM64 (aarch64) |
+| Công cụ ảo hóa | QEMU 10.2.1 |
 | Machine | `virt` |
-| CPU mô phỏng | Cortex-A57 |
-| Số CPU ảo | 4 |
-| RAM máy ảo | 2048 MB |
-| Chế độ mô phỏng | TCG |
+| CPU giả lập | Cortex-A57 |
+| Số CPU | 4 vCPU |
+| RAM cấp phát | 2048 MB |
+| Tăng tốc | TCG |
 | Hệ điều hành máy ảo | Debian GNU/Linux 12 |
-| Kernel máy ảo | Linux 7.0.0 |
-| Trình biên dịch chéo | aarch64-linux-gnu-gcc 15.2.0 |
-| Trình biên dịch trong máy ảo | GCC 12.2.0 |
-| Giao thức chia sẻ | Virtio 9p – 9p2000.L |
+| Kiến trúc máy ảo | ARM64 (aarch64) |
+| Linux Kernel | 7.0.0 |
+| Cross Compiler | aarch64-linux-gnu-gcc |
+| Phiên bản Cross Compiler | 15.2.0 |
+| Giao thức chia sẻ thư mục | Virtio 9p |
+| Phiên bản giao thức | 9p2000.L |
 | Dung lượng Ring Buffer mặc định | 4096 byte/thiết bị |
+| Số thiết bị | 2 |
 
-## 5. Cấu trúc repository
+---
+
+## 📁 6. CẤU TRÚC THƯ MỤC DỰ ÁN
 
 ```text
 QuachThanhTuan_23020878_LTDKTB/
@@ -219,522 +220,454 @@ QuachThanhTuan_23020878_LTDKTB/
 └── README.md
 ```
 
-*Lưu ý: Cây thư mục trên mô tả các thành phần chính của dự án. Một số tệp phụ trợ có thể thay đổi theo phiên bản repository.*
+### Mô tả các thành phần
 
-### 5.1. Chức năng các thành phần
-
-| Thành phần | Chức năng |
+| Tệp/thư mục | Chức năng |
 |---|---|
-| `driver/` | Chứa mã nguồn và Makefile biên dịch kernel module |
-| `tests/` | Chứa chương trình kiểm thử C |
-| `scripts/` | Chứa script khởi động QEMU và kiểm chứng driver lỗi |
-| `docs/` | Chứa tài liệu mô tả các test case |
-| `logs/` | Lưu kết quả kiểm thử và thông báo Kernel |
-| `Makefile` | Quản lý quá trình biên dịch dự án |
+| `driver/sbpipe.c` | Mã nguồn Linux Character Device Driver |
+| `driver/Makefile` | Biên dịch Kernel Module |
+| `tests/test_sbpipe.c` | Chương trình kiểm thử chức năng |
+| `scripts/run_qemu.sh` | Khởi chạy máy ảo QEMU |
+| `scripts/demo_bugs.sh` | Trình diễn các phiên bản driver có lỗi |
+| `docs/TEST_CASES.md` | Mô tả chi tiết các test case |
+| `logs/` | Lưu kết quả và log kiểm thử |
 | `run_tests.sh` | Tự động thực hiện bộ kiểm thử chính |
-| `run_capacity_test.sh` | Kiểm thử riêng các mức dung lượng Ring Buffer |
-| `README.md` | Tài liệu hướng dẫn dự án |
+| `run_capacity_test.sh` | Kiểm thử dung lượng Ring Buffer |
+| `Makefile` | Các mục tiêu biên dịch của dự án |
 
-## 6. Hướng dẫn cài đặt và biên dịch
+---
 
-### 6.1. Lấy mã nguồn
+## 🛠️ 7. CÀI ĐẶT VÀ BIÊN DỊCH
 
-Trên WSL2 Ubuntu:
+### 7.1. Clone repository
 
 ```bash
 git clone https://github.com/TuanZcode/QuachThanhTuan_23020878_LTDKTB.git
+```
 
+### 7.2. Truy cập thư mục dự án
+
+```bash
 cd QuachThanhTuan_23020878_LTDKTB
 ```
 
-Nếu đã có mã nguồn:
-
-```bash
-cd ~/QuachThanhTuan_23020878_LTDKTB
-```
-
-### 6.2. Cài đặt công cụ cần thiết
-
-Cài đặt các công cụ biên dịch và thư viện cần thiết trên WSL2 Ubuntu:
+### 7.3. Cài đặt các công cụ cần thiết trên Ubuntu WSL2
 
 ```bash
 sudo apt update
-
-sudo apt install -y \
-    build-essential \
-    gcc-aarch64-linux-gnu \
-    binutils-aarch64-linux-gnu \
-    make \
-    bc \
-    bison \
-    flex \
-    libssl-dev \
-    libelf-dev \
-    qemu-system-arm \
-    rsync
 ```
-
-Kiểm tra trình biên dịch chéo:
 
 ```bash
-aarch64-linux-gnu-gcc --version
+sudo apt install -y build-essential gcc make git qemu-system-arm gcc-aarch64-linux-gnu
 ```
 
-Kiểm tra QEMU:
+### 7.4. Biên dịch Kernel Module
+
+Sử dụng Kernel Source Linux 7.0 đã được chuẩn bị trong môi trường WSL2.
 
 ```bash
-qemu-system-aarch64 --version
+make prebuilt-all KDIR=$HOME/linux-7.0 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
 ```
 
-### 6.3. Chuẩn bị mã nguồn Kernel
+Sau khi biên dịch thành công, các Kernel Module được tạo ra để sử dụng trong môi trường QEMU.
 
-Dự án sử dụng mã nguồn Linux Kernel 7.0.0 và kiến trúc ARM64.
+---
 
-Thư mục mã nguồn Kernel được sử dụng trong ví dụ:
+## 🖥️ 8. KHỞI CHẠY QEMU VÀ KẾT NỐI THƯ MỤC
 
-```text
-$HOME/linux-7.0
-```
+### 8.1. Khởi chạy máy ảo
 
-Kiểm tra thư mục:
-
-```bash
-ls $HOME/linux-7.0
-```
-
-Kernel build tree phải được cấu hình và chuẩn bị phù hợp với phiên bản Kernel chạy trong máy ảo QEMU.
-
-### 6.4. Biên dịch driver
-
-Thực hiện tại thư mục gốc của dự án trên WSL2:
-
-```bash
-make prebuilt-all \
-    KDIR=$HOME/linux-7.0 \
-    ARCH=arm64 \
-    CROSS_COMPILE=aarch64-linux-gnu-
-```
-
-Ý nghĩa các tham số:
-
-| Tham số | Ý nghĩa |
-|---|---|
-| `prebuilt-all` | Biên dịch các thành phần theo mục tiêu được định nghĩa trong Makefile |
-| `KDIR` | Đường dẫn đến Kernel build tree |
-| `ARCH=arm64` | Kiến trúc đích ARM64 |
-| `CROSS_COMPILE` | Tiền tố bộ công cụ biên dịch chéo |
-
-**Lưu ý quan trọng:** Module phải được biên dịch với cấu hình và Kernel build tree tương thích với Kernel đang chạy trong máy ảo QEMU. Không sử dụng module biên dịch cho Kernel WSL2 x86_64 để nạp vào Kernel ARM64.
-
-Kiểm tra các module đã biên dịch:
-
-```bash
-find driver -maxdepth 1 -name "*.ko" -type f
-```
-
-Kiểm tra kiến trúc module:
-
-```bash
-file driver/sbpipe.ko
-```
-
-### 6.5. Khởi động máy ảo QEMU
-
-Trên WSL2, chạy:
+Từ thư mục dự án trên WSL2, thực hiện:
 
 ```bash
 sudo ./scripts/run_qemu.sh
 ```
 
-Sau khi máy ảo khởi động, đăng nhập vào Debian GNU/Linux 12 ARM64.
+Máy ảo khởi động Debian GNU/Linux 12 trên kiến trúc ARM64.
 
-Kiểm tra thông tin Kernel:
+Đăng nhập bằng tài khoản đã được cấu hình trong máy ảo.
 
-```bash
-uname -a
-```
+### 8.2. Kết nối thư mục dự án qua Virtio 9p
 
-Kiểm tra phiên bản Kernel:
-
-```bash
-uname -r
-```
-
-Kiểm tra kiến trúc:
-
-```bash
-uname -m
-```
-
-Kiểm tra số CPU:
-
-```bash
-nproc
-```
-
-Môi trường kiểm thử cần tương ứng với cấu hình:
-
-```text
-Kernel:       7.0.0
-Architecture: aarch64
-CPU:          4
-```
-
-### 6.6. Mount thư mục dự án vào máy ảo
-
-Trong Debian 12 ARM64, tạo thư mục mount:
+Trong máy ảo Debian, tạo thư mục mount:
 
 ```bash
 sudo mkdir -p /mnt/host
 ```
 
-Mount thư mục chia sẻ Virtio 9p:
+Mount thư mục chia sẻ:
 
 ```bash
-sudo mount -t 9p \
-    -o trans=virtio,version=9p2000.L \
-    hostshare /mnt/host
+sudo mount -t 9p -o trans=virtio,version=9p2000.L hostshare /mnt/host
 ```
 
-Kiểm tra thư mục đã mount:
+### 8.3. Truy cập mã nguồn
 
-```bash
-mount | grep 9p
-```
-
-Kiểm tra nội dung:
-
-```bash
-ls /mnt/host
-```
-
-Di chuyển đến thư mục dự án:
+Nếu thư mục dự án nằm bên trong thư mục chia sẻ:
 
 ```bash
 cd /mnt/host/QuachThanhTuan_23020878_LTDKTB
 ```
 
-Nếu thư mục dự án được mount trực tiếp tại `/mnt/host`, sử dụng:
+Nếu thư mục dự án được mount trực tiếp vào `/mnt/host`:
 
 ```bash
 cd /mnt/host
 ```
 
-Cơ chế Virtio 9p cho phép máy ảo truy cập trực tiếp mã nguồn và các tệp đã biên dịch trên WSL2 mà không cần sao chép thủ công.
-
-### 6.7. Biên dịch chương trình kiểm thử
-
-Thực hiện trong Debian 12 ARM64 tại thư mục dự án:
+### 8.4. Biên dịch chương trình kiểm thử
 
 ```bash
-gcc -Wall -Wextra -O2 -pthread \
-    tests/test_sbpipe.c \
-    -o tests/test_sbpipe
+gcc -Wall -Wextra -O2 -pthread tests/test_sbpipe.c -o tests/test_sbpipe
 ```
 
-Kiểm tra chương trình đã được tạo:
+---
 
-```bash
-ls -lh tests/test_sbpipe
-```
+## 🧪 9. CHẠY BỘ KIỂM THỬ TỰ ĐỘNG
 
-Kiểm tra kiến trúc chương trình:
+### 9.1. Tổng quan
 
-```bash
-file tests/test_sbpipe
-```
+Dự án xây dựng bộ kiểm thử tự động gồm **16 test case**, từ TC-01 đến TC-16.
 
-Chương trình kiểm thử phải tương thích với kiến trúc ARM64 của máy ảo.
+Script `run_tests.sh` chịu trách nhiệm điều phối quá trình kiểm thử, bao gồm quản lý vòng đời nạp và gỡ Kernel Module. Người dùng không cần tự thực hiện `insmod` hoặc `rmmod` trong quy trình kiểm thử thông thường.
 
-## 7. Hướng dẫn chạy kiểm thử
+### 9.2. Chạy toàn bộ 16 test case
 
-### 7.1. Chạy toàn bộ bộ kiểm thử
-
-Tại thư mục gốc dự án trong máy ảo, thực hiện:
+<a id="chạy-toàn-bộ-16-test-case"></a>
 
 ```bash
 sudo ./run_tests.sh --no-build
 ```
 
-Đây là lệnh chạy bộ kiểm thử chính.
+Tùy chọn `--no-build` sử dụng các tệp đã được biên dịch sẵn, không thực hiện lại bước build.
 
-**Lưu ý:** Quá trình nạp và gỡ kernel module đã được tích hợp trong `run_tests.sh`. Script tự động quản lý vòng đời module trong quá trình thực hiện các test case. Người dùng không cần tự chạy `insmod` hoặc `rmmod` trước và sau khi kiểm thử.
+### 9.3. Các tùy chọn kiểm thử
 
-Tùy chọn của script:
-
-| Tùy chọn | Ý nghĩa |
-|---|---|
-| `--no-build` | Sử dụng module và chương trình kiểm thử đã được biên dịch trước |
-| `--quick` | Chạy chế độ kiểm thử nhanh |
-| `--stress-secs=N` | Thiết lập thời gian chạy stress test |
-
-Ví dụ chạy chế độ kiểm thử nhanh:
+**Chạy chế độ nhanh:**
 
 ```bash
 sudo ./run_tests.sh --quick
 ```
 
-Ví dụ thiết lập stress test 65 giây:
+**Chạy với thời gian stress tùy chỉnh:**
 
 ```bash
-sudo ./run_tests.sh --stress-secs=65
+sudo ./run_tests.sh --stress-secs=30
 ```
 
-Nếu chạy với `--no-build`, cần bảo đảm các tệp cần thiết đã được biên dịch trước.
+**Chạy bộ kiểm thử bằng các tệp đã biên dịch:**
 
-### 7.2. Cấu trúc bộ kiểm thử
+```bash
+sudo ./run_tests.sh --no-build
+```
 
-Bộ kiểm thử chính gồm **16 test case**, từ `TC-01` đến `TC-16`.
+Thời gian stress mặc định của bộ kiểm thử là 65 giây.
 
-| Test case | Nội dung |
+### 9.4. Danh sách 16 test case
+
+| Test case | Nội dung kiểm thử |
 |---|---|
-| TC-01 | Kiểm tra chức năng cơ bản của thiết bị |
-| TC-02 | Kiểm tra thao tác đọc và ghi |
-| TC-03 | Kiểm tra tính độc lập của hai thiết bị và cơ chế FIFO |
+| TC-01 | Kiểm tra thiết bị và thao tác mở |
+| TC-02 | Kiểm tra đọc và ghi dữ liệu |
+| TC-03 | Kiểm tra tính độc lập và FIFO |
 | TC-04 | Kiểm tra Blocking Read |
 | TC-05 | Kiểm tra Blocking Write |
-| TC-06 | Kiểm tra trạng thái EOF |
-| TC-07 | Kiểm tra hoạt động khi bộ đệm đầy |
-| TC-08 | Kiểm tra ghi nguyên tử và tính toàn vẹn dữ liệu đồng thời |
-| TC-09 | Kiểm tra chế độ `O_NONBLOCK` |
-| TC-10 | Kiểm tra ngắt thao tác chờ bằng tín hiệu |
-| TC-11 | Kiểm tra xử lý lỗi truy cập bộ nhớ `EFAULT` |
-| TC-12 | Kiểm tra trạng thái thông qua `poll()` |
+| TC-06 | Kiểm tra EOF |
+| TC-07 | Kiểm tra trạng thái bộ đệm đầy |
+| TC-08 | Kiểm tra Atomic Write và tính toàn vẹn dữ liệu |
+| TC-09 | Kiểm tra Non-blocking I/O |
+| TC-10 | Kiểm tra xử lý tín hiệu |
+| TC-11 | Kiểm tra lỗi truy cập bộ nhớ EFAULT |
+| TC-12 | Kiểm tra giao diện poll |
 | TC-13 | Kiểm tra tham chiếu module và giải phóng tài nguyên |
-| TC-14 | Kiểm thử tải đồng thời |
-| TC-15 | Kiểm thử dữ liệu với nhiều kích thước packet |
-| TC-16 | Rà soát cảnh báo và lỗi Kernel |
+| TC-14 | Kiểm thử đồng thời kéo dài |
+| TC-15 | Kiểm tra nhiều kích thước gói dữ liệu |
+| TC-16 | Kiểm tra cảnh báo và lỗi Kernel |
 
-Danh sách chi tiết về mục tiêu, cách thực hiện và điều kiện đạt của từng test case được trình bày trong:
+Chi tiết từng trường hợp kiểm thử được trình bày trong `docs/TEST_CASES.md`.
 
-[`docs/TEST_CASES.md`](docs/TEST_CASES.md)
+---
 
-### 7.3. Kiểm tra kết quả
+## 🐛 10. KIỂM THỬ CÁC PHIÊN BẢN LỖI
 
-Kết quả kiểm thử được lưu trong thư mục:
+### 10.1. Mục đích
 
-```text
-logs/
-```
+Ngoài phiên bản driver hoạt động bình thường, dự án xây dựng hai phiên bản có chủ đích chứa lỗi để đánh giá khả năng phát hiện lỗi đồng bộ hóa.
 
-Xem các kết quả PASS và FAIL:
+### 10.2. Phiên bản nolock
 
-```bash
-grep -E "PASS|FAIL|FINAL RESULT" logs/latest_test_run.log
-```
+Phiên bản `nolock` loại bỏ cơ chế bảo vệ Mutex tại các vị trí cần đồng bộ hóa.
 
-Kiểm tra mã thoát của lần chạy:
+Hậu quả có thể xảy ra:
 
-```bash
-echo $?
-```
+- Race Condition khi nhiều tiến trình truy cập đồng thời.
+- Dữ liệu đọc và ghi không nhất quán.
+- Mất dữ liệu hoặc sai lệch dữ liệu.
+- Không bảo đảm tính toàn vẹn của Ring Buffer.
 
-Mã thoát `0` cho biết script kết thúc thành công.
+### 10.3. Phiên bản sleep_lock
 
-Kết luận toàn bộ bộ kiểm thử đạt yêu cầu khi log thực tế xác nhận cả 16 test case đều thành công.
+Phiên bản `sleep_lock` tạo tình huống tiến trình phải ngủ trong khi vẫn giữ Mutex.
 
-## 8. Kiểm chứng các biến thể driver có lỗi
+Hậu quả có thể xảy ra:
 
-Bên cạnh phiên bản driver chính thức, dự án xây dựng hai biến thể có lỗi nhằm đánh giá khả năng phát hiện lỗi của bộ kiểm thử.
+- Tiến trình khác không thể lấy được Mutex.
+- Hoạt động đọc và ghi có thể bị đình trệ.
+- Có nguy cơ gây Deadlock hoặc tình trạng chờ kéo dài.
 
-### 8.1. Các biến thể lỗi
-
-| Biến thể | Lỗi được mô phỏng | Ảnh hưởng |
-|---|---|---|
-| `nolock` | Loại bỏ cơ chế bảo vệ Mutex | Có thể gây Race Condition và làm sai lệch dữ liệu |
-| `sleep_lock` | Giữ Mutex trong khi thực hiện thao tác chờ | Có thể gây tắc nghẽn do tiến trình khác không lấy được khóa |
-
-### 8.2. Chạy kiểm chứng
-
-Thực hiện trong máy ảo tại thư mục dự án:
+### 10.4. Chạy chương trình trình diễn lỗi
 
 ```bash
 sudo ./scripts/demo_bugs.sh --no-build
 ```
 
-Tùy chọn `--no-build` sử dụng các module biến thể lỗi và chương trình kiểm thử đã được biên dịch trước.
+Script sử dụng các phiên bản Kernel Module lỗi đã được biên dịch sẵn và chương trình kiểm thử để trình diễn những vấn đề đồng bộ hóa.
 
-Nếu chạy chế độ có biên dịch theo hỗ trợ của script:
+---
 
-```bash
-sudo ./scripts/demo_bugs.sh
-```
+## 📊 11. KIỂM THỬ DUNG LƯỢNG RING BUFFER
 
-Script thực hiện kiểm chứng hai biến thể lỗi, chạy các kịch bản phù hợp và ghi nhận kết quả.
+### 11.1. Mục đích
 
-### 8.3. Ý nghĩa kiểm chứng
+Ngoài bộ kiểm thử chính gồm 16 test case, dự án cung cấp script riêng để kiểm tra khả năng hoạt động của Ring Buffer với các mức dung lượng khác nhau.
 
-**Biến thể `nolock`:**
+Phần kiểm thử này độc lập với `run_tests.sh` và không được tính vào tổng số 16 test case.
 
-Cơ chế Mutex bảo vệ dữ liệu dùng chung bị loại bỏ. Khi nhiều tiến trình cùng truy cập Ring Buffer, các thao tác cập nhật chỉ số và dữ liệu có thể xảy ra tranh chấp.
+### 11.2. Thực hiện kiểm thử
 
-**Biến thể `sleep_lock`:**
-
-Mutex vẫn được giữ trong quá trình tiến trình chờ. Điều này có thể khiến tiến trình khác không lấy được khóa để thay đổi trạng thái cần thiết, dẫn đến tắc nghẽn.
-
-Hai biến thể trên chỉ phục vụ mục đích thực nghiệm và kiểm chứng. Không sử dụng chúng thay cho driver chính thức.
-
-## 9. Kiểm thử dung lượng Ring Buffer
-
-Ngoài bộ kiểm thử chính gồm 16 test case, dự án có thể thực hiện kiểm tra riêng với các mức dung lượng Ring Buffer khác nhau.
-
-Ví dụ:
+**Kiểm thử dung lượng 512 byte:**
 
 ```bash
 sudo ./run_capacity_test.sh 512
 ```
 
+**Kiểm thử dung lượng 1024 byte:**
+
 ```bash
 sudo ./run_capacity_test.sh 1024
 ```
+
+**Kiểm thử dung lượng 4096 byte:**
 
 ```bash
 sudo ./run_capacity_test.sh 4096
 ```
 
+**Kiểm thử dung lượng 8192 byte:**
+
 ```bash
 sudo ./run_capacity_test.sh 8192
 ```
 
-Các thử nghiệm này giúp đánh giá ảnh hưởng của dung lượng Ring Buffer đến khả năng hoạt động của driver.
+### 11.3. Ý nghĩa
 
-**Lưu ý:** Kiểm thử dung lượng là phần kiểm tra tùy chọn, được thực hiện riêng và không tính vào 16 test case của `run_tests.sh`.
+Việc thay đổi dung lượng giúp đánh giá:
 
-## 10. Kết quả thực nghiệm
+- Khả năng xử lý khi Ring Buffer có kích thước nhỏ.
+- Hoạt động khi bộ đệm đầy hoặc rỗng.
+- Tính đúng đắn của cơ chế vòng.
+- Tính ổn định của thao tác đọc và ghi với nhiều dung lượng khác nhau.
 
-Kết quả lần chạy kiểm thử được ghi nhận trong môi trường QEMU ARM64.
+---
+
+## 📈 12. KẾT QUẢ THỰC NGHIỆM
+
+### 12.1. Kết quả tổng quát
+
+Bộ kiểm thử chính được thiết kế với 16 test case, bao phủ các chức năng cơ bản, cơ chế đồng bộ hóa, xử lý lỗi và kiểm thử đồng thời.
 
 | Chỉ tiêu | Kết quả |
 |---|---:|
 | Tổng số test case | 16 |
-| Số test đạt | 16 |
-| Số test không đạt | 0 |
-| Thời gian stress test | 65 giây |
-| Số writer | 4 |
-| Số reader | 4 |
-| Kích thước packet TC-14 | 32 byte |
-| Số packet ghi | 1.389.644 |
-| Số packet đọc | 1.389.644 |
+| Số test PASS | 16 |
+| Số test FAIL | 0 |
+| Kết quả | PASS |
+
+### 12.2. Kết quả kiểm thử đồng thời TC-14
+
+TC-14 thực hiện kiểm thử đồng thời với nhiều tiến trình đọc và ghi trong thời gian 65 giây.
+
+Thông số thực nghiệm:
+
+| Thông số | Kết quả |
+|---|---:|
+| Số Writer | 4 |
+| Số Reader | 4 |
+| Kích thước mỗi packet | 32 byte |
+| Thời gian kiểm thử | 65 giây |
+| Tổng packet ghi | 1.389.644 |
+| Tổng packet đọc | 1.389.644 |
 | Tổng byte ghi | 44.468.608 byte |
 | Tổng byte đọc | 44.468.608 byte |
-| Kết quả đối chiếu dữ liệu | MATCH |
-| Lỗi Oops | 0 |
-| Lỗi BUG | 0 |
-| Cảnh báo WARNING | 0 |
-| Lỗi lockdep | 0 |
-| Lỗi KASAN | 0 |
-| Lỗi UBSAN | 0 |
+| Tính toàn vẹn dữ liệu | MATCH |
 
-**Kết luận:** Theo kết quả thực nghiệm được ghi nhận, toàn bộ 16 test case đều đạt yêu cầu.
+Kết quả cho thấy số lượng dữ liệu ghi và đọc khớp nhau trong lần thực nghiệm được ghi nhận.
 
-### 10.1. Kiểm thử tải đồng thời
+### 12.3. Kiểm tra trạng thái Kernel
 
-TC-14 sử dụng 4 tiến trình ghi và 4 tiến trình đọc, hoạt động đồng thời trong 65 giây.
+Trong quá trình kiểm thử, log Kernel được sử dụng để kiểm tra các dấu hiệu bất thường như:
 
-- Kích thước mỗi packet: 32 byte.
-- Số packet ghi: 1.389.644.
-- Số packet đọc: 1.389.644.
-- Tổng dữ liệu ghi: 44.468.608 byte.
-- Tổng dữ liệu đọc: 44.468.608 byte.
-- Kết quả đối chiếu: `MATCH`.
+- Kernel Oops.
+- BUG.
+- WARNING.
+- Lockdep.
+- KASAN.
+- UBSAN.
 
-Kết quả cho thấy dữ liệu được truyền giữa các tiến trình đọc và ghi được đối chiếu chính xác trong lần kiểm thử được ghi nhận.
-
-### 10.2. Kiểm chứng lỗi đồng bộ hóa
-
-Hai biến thể lỗi được sử dụng để đánh giá khả năng phát hiện lỗi:
-
-| Biến thể | Nguyên nhân | Test phát hiện |
-|---|---|---|
-| `nolock` | Loại bỏ cơ chế bảo vệ Mutex | TC-08, TC-14 |
-| `sleep_lock` | Giữ Mutex trong khi chờ | TC-04, TC-07 |
-
-Kết quả kiểm chứng được ghi lại trong log của script mô phỏng lỗi.
-
-## 11. Quản lý log
-
-Thư mục `logs/` lưu kết quả kiểm thử và thông báo phát sinh trong quá trình hoạt động của Kernel.
-
-| Tệp log | Nội dung |
-|---|---|
-| `test_run_*.log` | Kết quả của từng lần kiểm thử |
-| `latest_test_run.log` | Kết quả kiểm thử gần nhất |
-| `dmesg_*.log` | Thông báo Kernel tương ứng với từng lần kiểm thử |
-| `latest_dmesg.log` | Kernel log gần nhất |
-| `buggy_demo.log` | Kết quả kiểm chứng hai biến thể driver lỗi |
-
-Có thể xem nhanh kết quả kiểm thử:
-
-```bash
-grep -E "PASS|FAIL|FINAL RESULT" logs/latest_test_run.log
-```
-
-Kiểm tra thông báo Kernel:
-
-```bash
-dmesg | tail -n 100
-```
-
-Các tệp log là cơ sở để đánh giá tính đúng đắn, độ ổn định và khả năng xử lý lỗi của trình điều khiển.
-
-## 12. Các sự cố thường gặp
-
-| Hiện tượng | Nguyên nhân và hướng xử lý |
-|---|---|
-| `Invalid module format` | Module không tương thích với Kernel đang chạy; kiểm tra phiên bản Kernel và `vermagic` |
-| `No such file or directory` | Sai đường dẫn module, chương trình kiểm thử hoặc thư mục dự án |
-| `Device or resource busy` | Thiết bị vẫn đang được tiến trình sử dụng |
-| `Permission denied` | Thiếu quyền truy cập; kiểm tra quyền thực thi và quyền quản trị |
-| `bad interpreter` | Script có thể sử dụng ký tự xuống dòng Windows; chạy `dos2unix` |
-| `No rule to make target` | Kiểm tra đường dẫn Kernel build tree và tham số `KDIR` |
-| Không tìm thấy `hostshare` | Kiểm tra cấu hình chia sẻ Virtio 9p trong QEMU |
-| Không tìm thấy `/dev/sbpipe*` | Kiểm tra quá trình nạp module và tạo thiết bị |
-| Kiểm thử bị treo | Kiểm tra Mutex, Wait Queue và điều kiện đánh thức |
-| Kernel xuất hiện cảnh báo | Kiểm tra `dmesg` và log của lần kiểm thử tương ứng |
-
-## 13. Hạn chế và hướng phát triển
-
-Mặc dù các kiểm thử đã đạt kết quả mong muốn, dự án vẫn có một số giới hạn:
-
-- Kết quả đo hiệu năng được thực hiện trên QEMU TCG nên chưa phản ánh đầy đủ hiệu năng trên phần cứng ARM64 thực tế.
-- Các phép đo thời gian có thể chịu ảnh hưởng từ cơ chế mô phỏng và tài nguyên máy chủ.
-- Chưa đánh giá toàn diện hiệu năng khi số lượng thiết bị và tiến trình truy cập tăng lớn.
-- Chưa thực hiện kiểm thử dài hạn trên thiết bị phần cứng thực.
-
-Các hướng phát triển tiếp theo:
-
-- Đánh giá hiệu năng trên thiết bị ARM64 thực tế.
-- Mở rộng khả năng cấu hình và quản lý nhiều thiết bị.
-- Bổ sung kiểm thử tải dài hạn và các tình huống cạnh tranh phức tạp.
-- Phân tích sâu hơn chi phí đồng bộ hóa và hiệu quả sử dụng bộ nhớ.
-- Hoàn thiện cơ chế giám sát và thống kê trạng thái hoạt động của driver.
-
-## 14. Tài liệu tham khảo
-
-1. Trường Đại học Công nghệ, ĐHQGHN, *Tài liệu thực hành Lập trình điều khiển thiết bị*.
-2. J. Corbet, A. Rubini và G. Kroah-Hartman, *Linux Device Drivers*, ấn bản thứ 3, O'Reilly Media, 2005.
-3. Linux Kernel Documentation – [Building External Modules](https://docs.kernel.org/kbuild/modules.html).
-4. Linux Kernel Documentation – [Driver Basics](https://docs.kernel.org/driver-api/basics.html).
-5. Linux Kernel Documentation – [The Linux Device Model](https://docs.kernel.org/driver-api/driver-model/).
-6. Linux Kernel Documentation – [Mutex Design](https://docs.kernel.org/locking/mutex-design.html).
-7. Linux Kernel Documentation – [Lockdep Design](https://docs.kernel.org/locking/lockdep-design.html).
-8. QEMU Documentation – [System Emulation](https://www.qemu.org/docs/master/system/).
-
-## 15. Thông tin mã nguồn
-
-**Repository:**  
-[https://github.com/TuanZcode/QuachThanhTuan_23020878_LTDKTB](https://github.com/TuanZcode/QuachThanhTuan_23020878_LTDKTB)
-
-**Sinh viên thực hiện:** Quách Thanh Tuấn  
-**Mã sinh viên:** 23020878  
-**Trường:** Trường Đại học Công nghệ – Đại học Quốc gia Hà Nội  
-**Khoa:** Điện tử Viễn thông  
-**Học phần:** Lập trình điều khiển thiết bị – ELT3297_1
+Kết quả kiểm tra log của lần chạy được ghi nhận không xuất hiện các cảnh báo và lỗi nêu trên.
 
 ---
 
+## 📝 13. LOG KIỂM THỬ
+
+### 13.1. Vị trí lưu log
+
+Các tệp log được lưu trong thư mục:
+
+```text
+logs/
+```
+
+Log giúp theo dõi:
+
+- Kết quả từng test case.
+- Thời gian thực hiện.
+- Thông tin đọc và ghi dữ liệu.
+- Kết quả kiểm thử đồng thời.
+- Thông báo lỗi và cảnh báo Kernel.
+
+### 13.2. Kiểm tra danh sách log
+
+```bash
+ls -lh logs/
+```
+
+### 13.3. Xem nội dung log
+
+```bash
+cat logs/test_run_20261222_084320.log
+```
+
+### 13.4. Theo dõi log theo thời gian thực
+
+```bash
+tail -f logs/test_run_20261222_084320.log
+```
+
+Tên tệp trên là ví dụ cho lần chạy kiểm thử được ghi nhận ngày 22/12/2026.
+
+---
+
+## 🔍 14. XỬ LÝ LỖI THƯỜNG GẶP
+
+### 14.1. Không tìm thấy thiết bị `/dev/sbpipe0`
+
+Kiểm tra thiết bị:
+
+```bash
+ls -l /dev/sbpipe*
+```
+
+Kiểm tra module:
+
+```bash
+lsmod | grep sbpipe
+```
+
+Lưu ý: Trong quy trình kiểm thử chính, `run_tests.sh` tự quản lý việc nạp và gỡ module.
+
+### 14.2. Không tìm thấy Kernel Build Directory
+
+Kiểm tra đường dẫn Kernel Source:
+
+```bash
+ls -ld $HOME/linux-7.0
+```
+
+Kiểm tra cấu hình build:
+
+```bash
+ls $HOME/linux-7.0/Makefile
+```
+
+### 14.3. Không thể truy cập thư mục chia sẻ
+
+Kiểm tra mount:
+
+```bash
+mount | grep /mnt/host
+```
+
+Nếu chưa mount, thực hiện lại:
+
+```bash
+sudo mount -t 9p -o trans=virtio,version=9p2000.L hostshare /mnt/host
+```
+
+### 14.4. Không thể chạy script
+
+Cấp quyền thực thi:
+
+```bash
+chmod +x run_tests.sh scripts/run_qemu.sh scripts/demo_bugs.sh run_capacity_test.sh
+```
+
+### 14.5. Kiểm tra thông tin Kernel
+
+```bash
+uname -a
+```
+
+### 14.6. Kiểm tra thông tin kiến trúc
+
+```bash
+uname -m
+```
+
+---
+
+## 🚀 15. HẠN CHẾ VÀ HƯỚNG PHÁT TRIỂN
+
+### 15.1. Hạn chế
+
+- Driver hiện tập trung vào chức năng truyền dữ liệu thông qua Ring Buffer.
+- Chưa triển khai cơ chế quản lý dữ liệu phức tạp.
+- Chưa đánh giá hiệu năng trên nhiều nền tảng phần cứng vật lý.
+- Các kết quả thực nghiệm phụ thuộc vào cấu hình QEMU và môi trường kiểm thử.
+
+### 15.2. Hướng phát triển
+
+- Tối ưu hiệu năng đọc và ghi dữ liệu.
+- Mở rộng khả năng hỗ trợ nhiều thiết bị.
+- Bổ sung các cơ chế đồng bộ hóa và kiểm thử chuyên sâu.
+- Đánh giá hiệu năng trên phần cứng ARM64 thực tế.
+- Mở rộng khả năng giám sát trạng thái và thống kê hoạt động của driver.
+
+---
+
+## 📚 16. TÀI LIỆU THAM KHẢO
+
+1. Linux Kernel Documentation – https://docs.kernel.org/
+2. Linux Device Drivers, Third Edition – Jonathan Corbet, Alessandro Rubini, Greg Kroah-Hartman.
+3. Linux Kernel Source Code – https://github.com/torvalds/linux
+4. QEMU Documentation – https://www.qemu.org/docs/master/
+5. GNU Compiler Collection – https://gcc.gnu.org/
+
+---
+
+## 👨‍🎓 THÔNG TIN SINH VIÊN
+
 <p align="center">
-<strong>SBPIPE — CHARACTER DEVICE DRIVER</strong><br>
-<em>Ring Buffer · Mutex · Wait Queue · Concurrent I/O</em><br>
-Trường Đại học Công nghệ – ĐHQGHN · 2026
+  **QUÁCH THANH TUẤN**<br>
+  Mã sinh viên: 23020878<br>
+  Khoa Điện tử Viễn thông<br>
+  Trường Đại học Công nghệ – ĐHQGHN
+</p>
+
+<p align="center">
+  <a href="https://github.com/TuanZcode/QuachThanhTuan_23020878_LTDKTB">GitHub Repository</a>
+</p>
+
+<p align="center">
+  <strong>SBPIPE – Linux Character Device Driver</strong>
 </p>
