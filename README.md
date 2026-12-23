@@ -1,8 +1,8 @@
 # SBPIPE — Character Device với Ring Buffer và Đồng bộ hóa
 
 <p align="center">
-  <strong>TRƯỜNG ĐẠI HỌC CÔNG NGHỆ – ĐHQGHN</strong><br>
-  <strong>KHOA ĐIỆN TỬ VIỄN THÔNG</strong>
+  TRƯỜNG ĐẠI HỌC CÔNG NGHỆ – ĐHQGHN  
+  KHOA ĐIỆN TỬ VIỄN THÔNG
 </p>
 
 <p align="center">
@@ -14,51 +14,40 @@
 </p>
 
 <p align="center">
-  **Đồ án học phần: LẬP TRÌNH ĐIỀU KHIỂN THIẾT BỊ**
+  ĐỒ ÁN HỌC PHẦN: LẬP TRÌNH ĐIỀU KHIỂN THIẾT BỊ
 </p>
 
 <p align="center">
-  **Sinh viên thực hiện:** Quách Thanh Tuấn<br>
-  **Mã sinh viên:** 23020878<br>
-  **Lớp học phần:** ELT3297_1<br>
-  **Học kỳ:** I – Năm học 2026–2027
+  Sinh viên thực hiện: Quách Thanh Tuấn  
+  Mã sinh viên: 23020878  
+  Lớp học phần: ELT3297_1  
+  Học kỳ: I – Năm học 2026–2027
 </p>
 
 ---
 
-## 📑 MỤC LỤC TỔNG QUÁT
+## MỤC LỤC
 
-| STT | Nội dung | Truy cập |
-|:---:|---|:---:|
-| 01 | [Giới thiệu đề tài](#-1-giới-thiệu-đề-tài) | Nhấn vào |
-| 02 | [Mục tiêu thực hiện](#-2-mục-tiêu-thực-hiện) | Nhấn vào |
-| 03 | [Kiến trúc và nguyên lý hoạt động](#-3-kiến-trúc-và-nguyên-lý-hoạt-động) | Nhấn vào |
-| 04 | [Các chức năng chính](#-4-các-chức-năng-chính) | Nhấn vào |
-| 05 | [Môi trường phát triển và kiểm thử](#-5-môi-trường-phát-triển-và-kiểm-thử) | Nhấn vào |
-| 06 | [Cấu trúc thư mục dự án](#-6-cấu-trúc-thư-mục-dự-án) | Nhấn vào |
-| 07 | [Cài đặt và biên dịch](#-7-cài-đặt-và-biên-dịch) | Nhấn vào |
-| 08 | [Khởi chạy QEMU và kết nối thư mục](#-8-khởi-chạy-qemu-và-kết-nối-thư-mục) | Nhấn vào |
-| 09 | [Chạy bộ kiểm thử tự động](#-9-chạy-bộ-kiểm-thử-tự-động) | Nhấn vào |
-| 10 | [Kiểm thử các phiên bản lỗi](#-10-kiểm-thử-các-phiên-bản-lỗi) | Nhấn vào |
-| 11 | [Kiểm thử dung lượng Ring Buffer](#-11-kiểm-thử-dung-lượng-ring-buffer) | Nhấn vào |
-| 12 | [Kết quả thực nghiệm](#-12-kết-quả-thực-nghiệm) | Nhấn vào |
-| 13 | [Log kiểm thử](#-13-log-kiểm-thử) | Nhấn vào |
-| 14 | [Xử lý lỗi thường gặp](#-14-xử-lý-lỗi-thường-gặp) | Nhấn vào |
-| 15 | [Hạn chế và hướng phát triển](#-15-hạn-chế-và-hướng-phát-triển) | Nhấn vào |
-| 16 | [Tài liệu tham khảo](#-16-tài-liệu-tham-khảo) | Nhấn vào |
-
-### ⚡ Truy cập nhanh
-
-- [Chạy toàn bộ 16 test case](#chạy-toàn-bộ-16-test-case)
-- [Chạy kiểm thử phiên bản nolock](#kiểm-thử-các-phiên-bản-lỗi)
-- [Chạy kiểm thử phiên bản sleep_lock](#kiểm-thử-các-phiên-bản-lỗi)
-- [Kiểm tra kết quả TC-01 đến TC-16](#-12-kết-quả-thực-nghiệm)
-- [Kiểm tra log thực nghiệm](#-13-log-kiểm-thử)
-- [Kiểm thử dung lượng bộ đệm](#-11-kiểm-thử-dung-lượng-ring-buffer)
+1. [Giới thiệu đề tài](#1-giới-thiệu-đề-tài)
+2. [Mục tiêu thực hiện](#2-mục-tiêu-thực-hiện)
+3. [Kiến trúc và nguyên lý hoạt động](#3-kiến-trúc-và-nguyên-lý-hoạt-động)
+4. [Các chức năng chính](#4-các-chức-năng-chính)
+5. [Môi trường phát triển và kiểm thử](#5-môi-trường-phát-triển-và-kiểm-thử)
+6. [Cấu trúc thư mục dự án](#6-cấu-trúc-thư-mục-dự-án)
+7. [Cài đặt và biên dịch](#7-cài-đặt-và-biên-dịch)
+8. [Khởi chạy QEMU và kết nối thư mục](#8-khởi-chạy-qemu-và-kết-nối-thư-mục)
+9. [Chạy bộ kiểm thử tự động](#9-chạy-bộ-kiểm-thử-tự-động)
+10. [Kiểm thử các phiên bản lỗi](#10-kiểm-thử-các-phiên-bản-lỗi)
+11. [Kiểm thử dung lượng Ring Buffer](#11-kiểm-thử-dung-lượng-ring-buffer)
+12. [Kết quả thực nghiệm](#12-kết-quả-thực-nghiệm)
+13. [Log kiểm thử](#13-log-kiểm-thử)
+14. [Xử lý lỗi thường gặp](#14-xử-lý-lỗi-thường-gặp)
+15. [Hạn chế và hướng phát triển](#15-hạn-chế-và-hướng-phát-triển)
+16. [Tài liệu tham khảo](#16-tài-liệu-tham-khảo)
 
 ---
 
-## 📌 1. GIỚI THIỆU ĐỀ TÀI
+## 1. GIỚI THIỆU ĐỀ TÀI
 
 SBPIPE là một Linux Character Device Driver được xây dựng nhằm tìm hiểu cơ chế lập trình điều khiển thiết bị trong nhân Linux.
 
@@ -73,12 +62,11 @@ Mỗi thiết bị sử dụng một Ring Buffer riêng để lưu trữ dữ li
 
 Dự án được biên dịch và kiểm thử trên môi trường QEMU ARM64 chạy Debian GNU/Linux 12 với Linux Kernel 7.0.0.
 
-**Repository:**  
-https://github.com/TuanZcode/QuachThanhTuan_23020878_LTDKTB
+Repository: https://github.com/TuanZcode/QuachThanhTuan_23020878_LTDKTB
 
 ---
 
-## 🎯 2. MỤC TIÊU THỰC HIỆN
+## 2. MỤC TIÊU THỰC HIỆN
 
 Các mục tiêu chính của đề tài:
 
@@ -94,17 +82,17 @@ Các mục tiêu chính của đề tài:
 
 ---
 
-## ⚙️ 3. KIẾN TRÚC VÀ NGUYÊN LÝ HOẠT ĐỘNG
+## 3. KIẾN TRÚC VÀ NGUYÊN LÝ HOẠT ĐỘNG
 
 ### 3.1. Kiến trúc tổng thể
 
 Hệ thống được tổ chức thành các thành phần:
 
-- **User Space:** Các chương trình ứng dụng thực hiện đọc và ghi dữ liệu.
-- **Character Device Interface:** Cung cấp giao diện `/dev/sbpipe0` và `/dev/sbpipe1`.
-- **SBPIPE Driver:** Xử lý các thao tác `open()`, `read()`, `write()`, `poll()` và `release()`.
-- **Ring Buffer:** Lưu trữ dữ liệu trung gian.
-- **Synchronization:** Sử dụng Mutex và Wait Queue để đồng bộ hóa truy cập.
+- User Space: Các chương trình ứng dụng thực hiện đọc và ghi dữ liệu.
+- Character Device Interface: Cung cấp giao diện `/dev/sbpipe0` và `/dev/sbpipe1`.
+- SBPIPE Driver: Xử lý các thao tác `open()`, `read()`, `write()`, `poll()` và `release()`.
+- Ring Buffer: Lưu trữ dữ liệu trung gian.
+- Synchronization: Sử dụng Mutex và Wait Queue để đồng bộ hóa truy cập.
 
 ### 3.2. Ring Buffer
 
@@ -121,11 +109,11 @@ Khi chỉ số đạt cuối vùng nhớ, nó quay trở lại vị trí đầu 
 
 ### 3.3. Cơ chế đồng bộ hóa
 
-**Mutex**
+Mutex
 
 Mutex bảo vệ các thao tác truy cập và cập nhật trạng thái Ring Buffer, tránh Race Condition khi nhiều tiến trình đọc và ghi đồng thời.
 
-**Wait Queue**
+Wait Queue
 
 Wait Queue được sử dụng để xử lý các trường hợp:
 
@@ -147,7 +135,7 @@ Wait Queue được sử dụng để xử lý các trường hợp:
 
 ---
 
-## 🔧 4. CÁC CHỨC NĂNG CHÍNH
+## 4. CÁC CHỨC NĂNG CHÍNH
 
 | Chức năng | Mô tả |
 |---|---|
@@ -168,7 +156,7 @@ Driver sử dụng `stream_open()` để thiết lập cơ chế truy cập dạ
 
 ---
 
-## 💻 5. MÔI TRƯỜNG PHÁT TRIỂN VÀ KIỂM THỬ
+## 5. MÔI TRƯỜNG PHÁT TRIỂN VÀ KIỂM THỬ
 
 | Thành phần | Thông số |
 |---|---|
@@ -193,7 +181,7 @@ Driver sử dụng `stream_open()` để thiết lập cơ chế truy cập dạ
 
 ---
 
-## 📁 6. CẤU TRÚC THƯ MỤC DỰ ÁN
+## 6. CẤU TRÚC THƯ MỤC DỰ ÁN
 
 ```text
 QuachThanhTuan_23020878_LTDKTB/
@@ -237,7 +225,7 @@ QuachThanhTuan_23020878_LTDKTB/
 
 ---
 
-## 🛠️ 7. CÀI ĐẶT VÀ BIÊN DỊCH
+## 7. CÀI ĐẶT VÀ BIÊN DỊCH
 
 ### 7.1. Clone repository
 
@@ -273,7 +261,7 @@ Sau khi biên dịch thành công, các Kernel Module được tạo ra để s�
 
 ---
 
-## 🖥️ 8. KHỞI CHẠY QEMU VÀ KẾT NỐI THƯ MỤC
+## 8. KHỞI CHẠY QEMU VÀ KẾT NỐI THƯ MỤC
 
 ### 8.1. Khởi chạy máy ảo
 
@@ -323,17 +311,15 @@ gcc -Wall -Wextra -O2 -pthread tests/test_sbpipe.c -o tests/test_sbpipe
 
 ---
 
-## 🧪 9. CHẠY BỘ KIỂM THỬ TỰ ĐỘNG
+## 9. CHẠY BỘ KIỂM THỬ TỰ ĐỘNG
 
 ### 9.1. Tổng quan
 
-Dự án xây dựng bộ kiểm thử tự động gồm **16 test case**, từ TC-01 đến TC-16.
+Dự án xây dựng bộ kiểm thử tự động gồm 16 test case, từ TC-01 đến TC-16.
 
 Script `run_tests.sh` chịu trách nhiệm điều phối quá trình kiểm thử, bao gồm quản lý vòng đời nạp và gỡ Kernel Module. Người dùng không cần tự thực hiện `insmod` hoặc `rmmod` trong quy trình kiểm thử thông thường.
 
 ### 9.2. Chạy toàn bộ 16 test case
-
-<a id="chạy-toàn-bộ-16-test-case"></a>
 
 ```bash
 sudo ./run_tests.sh --no-build
@@ -343,19 +329,19 @@ Tùy chọn `--no-build` sử dụng các tệp đã được biên dịch sẵn
 
 ### 9.3. Các tùy chọn kiểm thử
 
-**Chạy chế độ nhanh:**
+Chạy chế độ nhanh:
 
 ```bash
 sudo ./run_tests.sh --quick
 ```
 
-**Chạy với thời gian stress tùy chỉnh:**
+Chạy với thời gian stress tùy chỉnh:
 
 ```bash
 sudo ./run_tests.sh --stress-secs=30
 ```
 
-**Chạy bộ kiểm thử bằng các tệp đã biên dịch:**
+Chạy bộ kiểm thử bằng các tệp đã biên dịch:
 
 ```bash
 sudo ./run_tests.sh --no-build
@@ -388,7 +374,7 @@ Chi tiết từng trường hợp kiểm thử được trình bày trong `docs/
 
 ---
 
-## 🐛 10. KIỂM THỬ CÁC PHIÊN BẢN LỖI
+## 10. KIỂM THỬ CÁC PHIÊN BẢN LỖI
 
 ### 10.1. Mục đích
 
@@ -425,7 +411,7 @@ Script sử dụng các phiên bản Kernel Module lỗi đã được biên d�
 
 ---
 
-## 📊 11. KIỂM THỬ DUNG LƯỢNG RING BUFFER
+## 11. KIỂM THỬ DUNG LƯỢNG RING BUFFER
 
 ### 11.1. Mục đích
 
@@ -435,25 +421,25 @@ Phần kiểm thử này độc lập với `run_tests.sh` và không được t
 
 ### 11.2. Thực hiện kiểm thử
 
-**Kiểm thử dung lượng 512 byte:**
+Kiểm thử dung lượng 512 byte:
 
 ```bash
 sudo ./run_capacity_test.sh 512
 ```
 
-**Kiểm thử dung lượng 1024 byte:**
+Kiểm thử dung lượng 1024 byte:
 
 ```bash
 sudo ./run_capacity_test.sh 1024
 ```
 
-**Kiểm thử dung lượng 4096 byte:**
+Kiểm thử dung lượng 4096 byte:
 
 ```bash
 sudo ./run_capacity_test.sh 4096
 ```
 
-**Kiểm thử dung lượng 8192 byte:**
+Kiểm thử dung lượng 8192 byte:
 
 ```bash
 sudo ./run_capacity_test.sh 8192
@@ -470,7 +456,7 @@ Việc thay đổi dung lượng giúp đánh giá:
 
 ---
 
-## 📈 12. KẾT QUẢ THỰC NGHIỆM
+## 12. KẾT QUẢ THỰC NGHIỆM
 
 ### 12.1. Kết quả tổng quát
 
@@ -518,7 +504,7 @@ Kết quả kiểm tra log của lần chạy được ghi nhận không xuất 
 
 ---
 
-## 📝 13. LOG KIỂM THỬ
+## 13. LOG KIỂM THỬ
 
 ### 13.1. Vị trí lưu log
 
@@ -558,7 +544,7 @@ Tên tệp trên là ví dụ cho lần chạy kiểm thử được ghi nhận 
 
 ---
 
-## 🔍 14. XỬ LÝ LỖI THƯỜNG GẶP
+## 14. XỬ LÝ LỖI THƯỜNG GẶP
 
 ### 14.1. Không tìm thấy thiết bị `/dev/sbpipe0`
 
@@ -626,7 +612,7 @@ uname -m
 
 ---
 
-## 🚀 15. HẠN CHẾ VÀ HƯỚNG PHÁT TRIỂN
+## 15. HẠN CHẾ VÀ HƯỚNG PHÁT TRIỂN
 
 ### 15.1. Hạn chế
 
@@ -645,7 +631,7 @@ uname -m
 
 ---
 
-## 📚 16. TÀI LIỆU THAM KHẢO
+## 16. TÀI LIỆU THAM KHẢO
 
 1. Linux Kernel Documentation – https://docs.kernel.org/
 2. Linux Device Drivers, Third Edition – Jonathan Corbet, Alessandro Rubini, Greg Kroah-Hartman.
@@ -655,19 +641,13 @@ uname -m
 
 ---
 
-## 👨‍🎓 THÔNG TIN SINH VIÊN
-
 <p align="center">
-  **QUÁCH THANH TUẤN**<br>
-  Mã sinh viên: 23020878<br>
-  Khoa Điện tử Viễn thông<br>
+  QUÁCH THANH TUẤN  
+  Mã sinh viên: 23020878  
+  Khoa Điện tử Viễn thông  
   Trường Đại học Công nghệ – ĐHQGHN
 </p>
 
 <p align="center">
-  <a href="https://github.com/TuanZcode/QuachThanhTuan_23020878_LTDKTB">GitHub Repository</a>
-</p>
-
-<p align="center">
-  <strong>SBPIPE – Linux Character Device Driver</strong>
+  SBPIPE – Linux Character Device Driver
 </p>
