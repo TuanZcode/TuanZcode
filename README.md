@@ -1,880 +1,1173 @@
-# SBPIPE — Character Device với Ring Buffer và Đồng bộ hóa
 
-<p align="center">
-  TRƯỜNG ĐẠI HỌC CÔNG NGHỆ – ĐHQGHN  
-  KHOA ĐIỆN TỬ VIỄN THÔNG
-</p>
+# Đặc tả Bộ Test Case và Bảng Đối Chiếu Yêu Cầu – SBPIPE
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Platform-Linux%20Kernel-blue?style=flat-square">
-  <img src="https://img.shields.io/badge/Architecture-ARM64-green?style=flat-square">
-  <img src="https://img.shields.io/badge/Kernel-7.0.0-orange?style=flat-square">
-  <img src="https://img.shields.io/badge/Test%20Cases-16-success?style=flat-square">
-  <img src="https://img.shields.io/badge/Language-C-informational?style=flat-square">
-</p>
+## 1. Giới thiệu
 
-<p align="center">
-  ĐỒ ÁN HỌC PHẦN: LẬP TRÌNH ĐIỀU KHIỂN THIẾT BỊ
-</p>
+Tài liệu này mô tả chi tiết bộ kiểm thử chức năng của Linux Character Device Driver `sbpipe`.
 
-<p align="center">
-  <strong>Sinh viên thực hiện:</strong> Quách Thanh Tuấn<br>
-  <strong>Mã sinh viên:</strong> 23020878<br>
-  <strong>Lớp học phần:</strong> ELT3297_1<br>
-  <strong>Học kỳ:</strong> I – Năm học 2026–2027
-</p>
+Bộ kiểm thử được xây dựng nhằm đánh giá tính đúng đắn của các thao tác đọc/ghi, cơ chế đồng bộ hóa, khả năng xử lý đồng thời, quản lý tài nguyên và độ ổn định của driver trong môi trường Linux ARM64.
 
----
+Các test case được thiết kế theo cấu trúc:
 
-## MỤC LỤC
+1. ID: Mã định danh test case.
+2. Yêu cầu: Chức năng hoặc đặc tả cần kiểm tra.
+3. Điều kiện đầu: Trạng thái hệ thống trước khi thực hiện.
+4. Các bước thực hiện: Trình tự thao tác kiểm thử.
+5. Kết quả mong đợi: Hành vi chính xác của driver.
+6. Tiêu chí PASS/FAIL: Điều kiện xác định kết quả kiểm thử.
 
-1. [Giới thiệu đề tài](#1-giới-thiệu-đề-tài)
-2. [Mục tiêu thực hiện](#2-mục-tiêu-thực-hiện)
-3. [Kiến trúc và nguyên lý hoạt động](#3-kiến-trúc-và-nguyên-lý-hoạt-động)
-4. [Các chức năng chính](#4-các-chức-năng-chính)
-5. [Môi trường phát triển và kiểm thử](#5-môi-trường-phát-triển-và-kiểm-thử)
-6. [Cấu trúc thư mục dự án](#6-cấu-trúc-thư-mục-dự-án)
-7. [Cài đặt và biên dịch](#7-cài-đặt-và-biên-dịch)
-8. [Khởi chạy QEMU và kết nối thư mục](#8-khởi-chạy-qemu-và-kết-nối-thư-mục)
-9. [Chạy bộ kiểm thử tự động](#9-chạy-bộ-kiểm-thử-tự-động)
-10. [Kiểm thử các phiên bản lỗi](#10-kiểm-thử-các-phiên-bản-lỗi)
-11. [Kiểm thử dung lượng Ring Buffer](#11-kiểm-thử-dung-lượng-ring-buffer)
-12. [Kết quả thực nghiệm](#12-kết-quả-thực-nghiệm)
-13. [Log kiểm thử](#13-log-kiểm-thử)
-14. [Xử lý lỗi thường gặp](#14-xử-lý-lỗi-thường-gặp)
-15. [Hạn chế và hướng phát triển](#15-hạn-chế-và-hướng-phát-triển)
-16. [Tài liệu tham khảo](#16-tài-liệu-tham-khảo)
+Bộ kiểm thử chính gồm 16 test case, từ `TC-01` đến `TC-16`.
+
+### 1.1. Phân chia bộ kiểm thử
+
+| Thành phần | Test case | Chức năng |
+|---|---|---|
+| `tests/test_sbpipe.c` | TC-01 đến TC-12 | Kiểm thử chức năng đọc, ghi và đồng bộ hóa |
+| `tests/test_sbpipe.c` | TC-14, TC-15 | Kiểm thử tải đồng thời và tính toàn vẹn dữ liệu |
+| `run_tests.sh` | TC-13 | Kiểm tra tham chiếu module và giải phóng tài nguyên |
+| `run_tests.sh` | TC-16 | Kiểm tra cảnh báo và lỗi kernel |
+
+Ngoài 16 test case chính, dự án có bài kiểm tra dung lượng Ring Buffer `CAP` được thực hiện riêng thông qua `run_capacity_test.sh`. Bài kiểm tra này không được tính là một test case bổ sung trong bộ 16 test case chính.
+
+### 1.2. Quy ước kiểm thử
+
+- Thiết bị mặc định: `/dev/sbpipe0` và `/dev/sbpipe1`.
+- Dung lượng Ring Buffer mặc định: `4096 byte` cho mỗi thiết bị.
+- Kích thước ghi nguyên tử tối đa: `64 byte`.
+- Chế độ hoạt động: Blocking và `O_NONBLOCK`.
+- Thời gian stress test mặc định: `65 giây`.
+- Số lượng luồng trong stress test: 4 writer và 4 reader.
+- Mọi thao tác kiểm tra dữ liệu đều sử dụng đối chiếu nội dung thực tế với dữ liệu đã ghi.
 
 ---
 
-## 1. GIỚI THIỆU ĐỀ TÀI
+## 2. Danh sách tổng hợp Test Case
 
-SBPIPE là một Linux Character Device Driver được xây dựng nhằm tìm hiểu cơ chế lập trình điều khiển thiết bị trong nhân Linux.
-
-Driver cung cấp hai thiết bị ký tự độc lập:
-
-- `/dev/sbpipe0`
-- `/dev/sbpipe1`
-
-Mỗi thiết bị sử dụng một Ring Buffer riêng để lưu trữ dữ liệu. Các tiến trình có thể thực hiện thao tác đọc và ghi thông qua giao diện file thông thường của Linux.
-
-Để bảo đảm an toàn khi nhiều tiến trình cùng truy cập, driver sử dụng Mutex và Wait Queue để đồng bộ hóa các thao tác đọc, ghi và chờ dữ liệu.
-
-Dự án được biên dịch và kiểm thử trên môi trường QEMU ARM64 chạy Debian GNU/Linux 12 với Linux Kernel 7.0.0.
-
-Repository: https://github.com/TuanZcode/QuachThanhTuan_23020878_LTDKTB
-
----
-
-## 2. MỤC TIÊU THỰC HIỆN
-
-Các mục tiêu chính của đề tài:
-
-1. Tìm hiểu cấu trúc và nguyên lý hoạt động của Linux Character Device Driver.
-2. Xây dựng driver hỗ trợ nhiều thiết bị ký tự độc lập.
-3. Cài đặt Ring Buffer để lưu trữ dữ liệu theo cơ chế FIFO.
-4. Sử dụng Mutex để bảo vệ dữ liệu khi có nhiều tiến trình truy cập đồng thời.
-5. Sử dụng Wait Queue để triển khai cơ chế đọc và ghi có chờ.
-6. Hỗ trợ các chế độ Blocking và Non-blocking I/O.
-7. Triển khai giao diện `poll()` để theo dõi trạng thái thiết bị.
-8. Xây dựng bộ kiểm thử tự động gồm 16 test case.
-9. Thử nghiệm các phiên bản driver có chủ đích chứa lỗi đồng bộ hóa.
+| ID | Yêu cầu kiểm tra | Nội dung kiểm thử |
+|---|---|---|
+| TC-01 | Cấu trúc thiết bị | Kiểm tra device node, tính độc lập và dung lượng |
+| TC-02 | Stream Device | Kiểm tra `stream_open()`, `lseek()`, `pread()` và `pwrite()` |
+| TC-03 | FIFO và Ring Buffer | Kiểm tra thứ tự dữ liệu, đọc một phần và wrap-around |
+| TC-04 | Blocking Read | Reader chờ khi buffer rỗng nhưng vẫn còn writer |
+| TC-05 | EOF | Kiểm tra EOF khi không còn writer |
+| TC-06 | Partial Write | Ghi tối đa dung lượng còn trống |
+| TC-07 | Blocking Write | Writer chờ khi buffer đầy |
+| TC-08 | Atomic Write | Kiểm tra tính nguyên tử của thao tác ghi không quá 64 byte |
+| TC-09 | O_NONBLOCK | Kiểm tra lỗi `EAGAIN` khi thao tác không thể tiếp tục |
+| TC-10 | Signal | Kiểm tra tín hiệu ngắt thao tác đang chờ |
+| TC-11 | EFAULT | Kiểm tra con trỏ người dùng không hợp lệ |
+| TC-12 | Poll | Kiểm tra trạng thái sẵn sàng đọc/ghi |
+| TC-13 | Module Lifecycle | Kiểm tra tham chiếu module và giải phóng tài nguyên |
+| TC-14 | Long Stress Test | 4 writer và 4 reader trong 65 giây |
+| TC-15 | Mixed-size Stress | Kiểm tra dữ liệu với nhiều kích thước ghi |
+| TC-16 | Kernel Log | Kiểm tra Oops, BUG, WARNING và các lỗi kernel |
 
 ---
 
-## 3. KIẾN TRÚC VÀ NGUYÊN LÝ HOẠT ĐỘNG
+# 3. Đặc tả chi tiết các Test Case
 
-### 3.1. Kiến trúc tổng thể
+## TC-01 – Kiểm tra thiết bị và tính độc lập của Ring Buffer
 
-Hệ thống được tổ chức thành các thành phần:
+### 1. Yêu cầu
 
-- User Space: Các chương trình ứng dụng thực hiện đọc và ghi dữ liệu.
-- Character Device Interface: Cung cấp giao diện `/dev/sbpipe0` và `/dev/sbpipe1`.
-- SBPIPE Driver: Xử lý các thao tác `open()`, `read()`, `write()`, `poll()` và `release()`.
-- Ring Buffer: Lưu trữ dữ liệu trung gian.
-- Synchronization: Sử dụng Mutex và Wait Queue để đồng bộ hóa truy cập.
+- Kiểm tra driver tạo thành công hai thiết bị ký tự `/dev/sbpipe0` và `/dev/sbpipe1`.
+- Hai thiết bị có Ring Buffer độc lập.
+- Mỗi thiết bị có dung lượng bằng tham số `capacity`.
+- Dung lượng mặc định là 4096 byte.
 
-### 3.2. Ring Buffer
+### 2. Điều kiện đầu
 
-Mỗi thiết bị sở hữu một Ring Buffer độc lập với dung lượng mặc định 4096 byte.
+- Module `sbpipe.ko` đã được nạp.
+- Hai device node tồn tại.
+- Hai Ring Buffer đang rỗng.
+- `capacity = 4096`.
 
-Ring Buffer sử dụng hai chỉ số:
+### 3. Các bước thực hiện
 
-- `head`: Vị trí ghi dữ liệu tiếp theo.
-- `tail`: Vị trí đọc dữ liệu tiếp theo.
+1. Kiểm tra sự tồn tại của `/dev/sbpipe0` và `/dev/sbpipe1`.
+2. Kiểm tra kiểu thiết bị bằng `stat()` và `S_ISCHR`.
+3. Mở đồng thời hai thiết bị với chế độ `O_RDWR | O_NONBLOCK`.
+4. Ghi chuỗi `"DEVICE_ZERO_ONLY_DATA"` vào `/dev/sbpipe0`.
+5. Ghi chuỗi `"DEVICE_ONE_DIFFERENT_PAYLOAD"` vào `/dev/sbpipe1`.
+6. Đọc dữ liệu từ `/dev/sbpipe1` trước.
+7. Đọc dữ liệu từ `/dev/sbpipe0`.
+8. So sánh dữ liệu đọc được với dữ liệu đã ghi.
+9. Tiếp tục ghi từng byte vào `/dev/sbpipe0` cho đến khi thao tác ghi trả về `EAGAIN`.
+10. Đối chiếu tổng số byte đã ghi với tham số `capacity`.
 
-Dữ liệu được xử lý theo nguyên tắc FIFO (First In, First Out).
+### 4. Kết quả mong đợi
 
-Khi chỉ số đạt cuối vùng nhớ, nó quay trở lại vị trí đầu tiên, tạo thành bộ đệm vòng.
+- Hai device node tồn tại và có kiểu Character Device.
+- Dữ liệu đọc từ mỗi thiết bị phải khớp hoàn toàn với dữ liệu đã ghi.
+- Dữ liệu trên `/dev/sbpipe0` không xuất hiện trên `/dev/sbpipe1` và ngược lại.
+- Khi buffer đầy, thao tác ghi không blocking trả về `-1`, `errno = EAGAIN`.
+- Tổng dung lượng ghi thành công bằng `capacity`.
 
-### 3.3. Cơ chế đồng bộ hóa
+### 5. Tiêu chí PASS/FAIL
 
-Mutex
+PASS khi tất cả điều kiện sau được thỏa mãn:
 
-Mutex bảo vệ các thao tác truy cập và cập nhật trạng thái Ring Buffer, tránh Race Condition khi nhiều tiến trình đọc và ghi đồng thời.
+- Hai thiết bị được mở thành công.
+- Dữ liệu hai thiết bị độc lập hoàn toàn.
+- Dữ liệu đọc lại khớp 100%.
+- Tổng số byte ghi được bằng dung lượng cấu hình.
 
-Wait Queue
-
-Wait Queue được sử dụng để xử lý các trường hợp:
-
-- Tiến trình đọc phải chờ khi bộ đệm đang rỗng.
-- Tiến trình ghi phải chờ khi bộ đệm đã đầy.
-- Tiến trình được đánh thức khi trạng thái bộ đệm thay đổi.
-
-### 3.4. Luồng hoạt động
-
-1. Tiến trình mở thiết bị bằng `open()`.
-2. Driver xác định thiết bị tương ứng.
-3. Tiến trình ghi dữ liệu thông qua `write()`.
-4. Dữ liệu được đưa vào Ring Buffer.
-5. Wait Queue đánh thức tiến trình đang chờ đọc.
-6. Tiến trình đọc dữ liệu thông qua `read()`.
-7. Khi dữ liệu được lấy ra, vùng đệm được giải phóng.
-8. Tiến trình ghi đang chờ có thể tiếp tục hoạt động.
-9. Khi đóng thiết bị, driver xử lý trạng thái file và tài nguyên liên quan.
-
----
-
-## 4. CÁC CHỨC NĂNG CHÍNH
-
-| Chức năng | Mô tả |
-|:---|:---|
-| Character Device | Cung cấp hai thiết bị ký tự độc lập |
-| Ring Buffer | Lưu trữ dữ liệu theo FIFO |
-| `open()` | Mở thiết bị |
-| `read()` | Đọc dữ liệu từ bộ đệm |
-| `write()` | Ghi dữ liệu vào bộ đệm |
-| `release()` | Đóng thiết bị |
-| Blocking I/O | Chờ khi bộ đệm rỗng hoặc đầy |
-| Non-blocking I/O | Trả về ngay khi không thể thực hiện thao tác |
-| `poll()` | Theo dõi khả năng đọc và ghi |
-| Mutex | Bảo vệ dữ liệu khi truy cập đồng thời |
-| Wait Queue | Đồng bộ hóa các tiến trình đang chờ |
-| EOF | Xử lý trạng thái kết thúc dữ liệu khi không còn writer |
-
-Driver sử dụng `stream_open()` để thiết lập cơ chế truy cập dạng luồng, không hỗ trợ truy cập dữ liệu theo vị trí.
+FAIL nếu thiếu device node, dữ liệu bị trộn giữa hai thiết bị hoặc dung lượng thực tế không đúng.
 
 ---
 
-## 5. MÔI TRƯỜNG PHÁT TRIỂN VÀ KIỂM THỬ
+## TC-02 – Kiểm tra stream_open() và truy cập theo vị trí
 
-| Nhóm thông số | Thành phần | Giá trị |
-|:---|:---|:---|
-| Máy chủ | Hệ điều hành | Windows 11 |
-| Máy chủ | Môi trường Linux | WSL2 Ubuntu |
-| Máy chủ | Kiến trúc | x86_64 |
-| Ảo hóa | Công cụ | QEMU 10.2.1 |
-| Ảo hóa | Machine | `virt` |
-| Ảo hóa | CPU | Cortex-A57 |
-| Ảo hóa | Số lượng CPU | 4 vCPU |
-| Ảo hóa | Bộ nhớ RAM | 2048 MB |
-| Ảo hóa | Phương thức tăng tốc | TCG |
-| Máy ảo | Hệ điều hành | Debian GNU/Linux 12 |
-| Máy ảo | Kiến trúc | ARM64 (aarch64) |
-| Máy ảo | Linux Kernel | 7.0.0 |
-| Biên dịch | Cross Compiler | `aarch64-linux-gnu-gcc` |
-| Biên dịch | Phiên bản Compiler | 15.2.0 |
-| Kết nối | Giao thức chia sẻ | Virtio 9p |
-| Kết nối | Phiên bản giao thức | 9p2000.L |
-| Driver | Số thiết bị | 2 |
-| Driver | Dung lượng Ring Buffer mặc định | 4096 byte/thiết bị |
+### 1. Yêu cầu
 
----
+Thiết bị hoạt động theo dạng stream thông qua `stream_open()`, không hỗ trợ truy cập dữ liệu theo vị trí.
 
-## 6. CẤU TRÚC THƯ MỤC DỰ ÁN
+Các thao tác sau phải trả về lỗi `ESPIPE`:
 
-```text
-QuachThanhTuan_23020878_LTDKTB/
-│
-├── driver/
-│   ├── sbpipe.c
-│   └── Makefile
-│
-├── tests/
-│   └── test_sbpipe.c
-│
-├── scripts/
-│   ├── run_qemu.sh
-│   └── demo_bugs.sh
-│
-├── docs/
-│   └── TEST_CASES.md
-│
-├── logs/
-│
-├── run_tests.sh
-├── run_capacity_test.sh
-├── Makefile
-└── README.md
-```
+- `lseek()`
+- `pread()`
+- `pwrite()`
 
-### Mô tả các thành phần
+### 2. Điều kiện đầu
 
-| Thành phần | Vai trò |
-|:---|:---|
-| `driver/sbpipe.c` | Mã nguồn Linux Character Device Driver |
-| `driver/Makefile` | Cấu hình biên dịch Kernel Module |
-| `tests/test_sbpipe.c` | Chương trình kiểm thử 16 test case |
-| `scripts/run_qemu.sh` | Khởi chạy máy ảo QEMU |
-| `scripts/demo_bugs.sh` | Trình diễn hai phiên bản driver có lỗi |
-| `docs/TEST_CASES.md` | Tài liệu mô tả các test case |
-| `logs/` | Lưu kết quả và log kiểm thử |
-| `run_tests.sh` | Tự động chạy bộ kiểm thử chính và quản lý vòng đời module |
-| `run_capacity_test.sh` | Kiểm thử các mức dung lượng Ring Buffer |
-| `Makefile` | Các mục tiêu biên dịch tổng thể |
-| `README.md` | Tài liệu hướng dẫn dự án |
+- Module đã được nạp.
+- `/dev/sbpipe0` tồn tại.
+- Thiết bị có thể mở ở chế độ đọc và ghi.
+
+### 3. Các bước thực hiện
+
+1. Mở `/dev/sbpipe0` với `O_RDWR`.
+2. Gọi `lseek(fd, 0, SEEK_SET)`.
+3. Gọi `lseek(fd, 0, SEEK_CUR)`.
+4. Gọi `lseek(fd, 0, SEEK_END)`.
+5. Gọi `pread()` với offset bằng 0.
+6. Gọi `pwrite()` với offset bằng 0.
+7. Kiểm tra giá trị trả về và `errno` của từng thao tác.
+
+### 4. Kết quả mong đợi
+
+Cả 5 thao tác đều phải trả về:
+
+- Giá trị trả về: `-1`.
+- `errno = ESPIPE`.
+
+### 5. Tiêu chí PASS/FAIL
+
+PASS nếu cả 5 thao tác đều trả về `-1/ESPIPE`.
+
+FAIL nếu bất kỳ thao tác nào thực hiện thành công hoặc trả về mã lỗi khác.
 
 ---
 
-## 7. CÀI ĐẶT VÀ BIÊN DỊCH
+## TC-03 – Kiểm tra FIFO, đọc một phần và Ring Buffer Wrap-around
 
-### 7.1. Clone repository
+### 1. Yêu cầu
 
-```bash
-git clone https://github.com/TuanZcode/QuachThanhTuan_23020878_LTDKTB.git
-```
+- Dữ liệu phải được đọc theo thứ tự FIFO.
+- Hỗ trợ đọc một phần dữ liệu.
+- Các chỉ số trong Ring Buffer phải quay vòng chính xác khi vượt qua cuối vùng nhớ.
 
-### 7.2. Truy cập thư mục dự án
+### 2. Điều kiện đầu
 
-```bash
-cd QuachThanhTuan_23020878_LTDKTB
-```
+- Module đã được nạp.
+- `/dev/sbpipe0` đang rỗng.
+- Dung lượng Ring Buffer đủ để thực hiện các thao tác kiểm thử.
 
-### 7.3. Cài đặt các công cụ cần thiết trên Ubuntu WSL2
+### 3. Các bước thực hiện
 
-```bash
-sudo apt update
-```
+Phần A – Kiểm tra FIFO và partial read:
 
-```bash
-sudo apt install -y build-essential gcc make git qemu-system-arm gcc-aarch64-linux-gnu
-```
+1. Ghi chuỗi 16 byte `"0123456789ABCDEF"`.
+2. Đọc 5 byte đầu tiên.
+3. Đọc tiếp tối đa 20 byte.
+4. Ghép hai phần dữ liệu đọc được.
+5. So sánh với chuỗi ban đầu.
 
-### 7.4. Biên dịch Kernel Module
+Phần B – Kiểm tra wrap-around:
 
-Sử dụng Kernel Source Linux 7.0 đã được chuẩn bị trong môi trường WSL2.
+1. Ghi 4064 byte dữ liệu mẫu.
+2. Đọc 2032 byte từ đầu Ring Buffer.
+3. Ghi thêm 2032 byte dữ liệu mới.
+4. Thao tác ghi bổ sung buộc chỉ số ghi quay về vùng đầu Ring Buffer.
+5. Đọc toàn bộ dữ liệu còn lại.
+6. Đối chiếu thứ tự và nội dung dữ liệu với dữ liệu mong đợi.
 
-```bash
-make prebuilt-all KDIR=$HOME/linux-7.0 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
-```
+### 4. Kết quả mong đợi
 
-Sau khi biên dịch thành công, các Kernel Module được tạo ra để sử dụng trong môi trường QEMU.
+- Lần đọc thứ nhất trả về `"01234"`.
+- Lần đọc thứ hai trả về `"56789ABCDEF"`.
+- Dữ liệu sau wrap-around phải giữ nguyên thứ tự FIFO.
+- Không xuất hiện mất byte, trùng byte hoặc đảo thứ tự.
 
----
+### 5. Tiêu chí PASS/FAIL
 
-## 8. KHỞI CHẠY QEMU VÀ KẾT NỐI THƯ MỤC
+PASS nếu dữ liệu đọc ra khớp hoàn toàn với dữ liệu ghi vào ở cả hai phần kiểm tra.
 
-### 8.1. Khởi chạy máy ảo
-
-Từ thư mục dự án trên WSL2, thực hiện:
-
-```bash
-sudo ./scripts/run_qemu.sh
-```
-
-Máy ảo khởi động Debian GNU/Linux 12 trên kiến trúc ARM64.
-
-Đăng nhập bằng tài khoản đã được cấu hình trong máy ảo.
-
-### 8.2. Kết nối thư mục dự án qua Virtio 9p
-
-Trong máy ảo Debian, tạo thư mục mount:
-
-```bash
-sudo mkdir -p /mnt/host
-```
-
-Mount thư mục chia sẻ:
-
-```bash
-sudo mount -t 9p -o trans=virtio,version=9p2000.L hostshare /mnt/host
-```
-
-### 8.3. Truy cập mã nguồn
-
-Nếu thư mục dự án nằm bên trong thư mục chia sẻ:
-
-```bash
-cd /mnt/host/QuachThanhTuan_23020878_LTDKTB
-```
-
-Nếu thư mục dự án được mount trực tiếp vào `/mnt/host`:
-
-```bash
-cd /mnt/host
-```
-
-### 8.4. Biên dịch chương trình kiểm thử
-
-```bash
-gcc -Wall -Wextra -O2 -pthread tests/test_sbpipe.c -o tests/test_sbpipe
-```
+FAIL nếu sai thứ tự FIFO, sai nội dung hoặc sai số lượng byte.
 
 ---
 
-## 9. CHẠY BỘ KIỂM THỬ TỰ ĐỘNG
+## TC-04 – Kiểm tra Blocking Read khi Ring Buffer rỗng
 
-### 9.1. Tổng quan
+### 1. Yêu cầu
 
-Dự án xây dựng bộ kiểm thử tự động gồm 16 test case, từ TC-01 đến TC-16.
+Khi Ring Buffer rỗng nhưng vẫn còn writer đang mở, thao tác `read()` ở chế độ blocking phải chờ dữ liệu thay vì trả về ngay.
 
-Script `run_tests.sh` chịu trách nhiệm điều phối quá trình kiểm thử, bao gồm quản lý vòng đời nạp và gỡ Kernel Module. Người dùng không cần tự thực hiện `insmod` hoặc `rmmod` trong quy trình kiểm thử thông thường.
+### 2. Điều kiện đầu
 
-### 9.2. Chạy toàn bộ 16 test case
+- Module đã được nạp.
+- Ring Buffer đang rỗng.
+- Có ít nhất một file descriptor mở với quyền ghi.
+- Reader được mở ở chế độ blocking.
 
-```bash
-sudo ./run_tests.sh --no-build
-```
+### 3. Các bước thực hiện
 
-Tùy chọn `--no-build` sử dụng các tệp đã được biên dịch sẵn, không thực hiện lại bước build.
+1. Mở `/dev/sbpipe0` với quyền ghi.
+2. Mở `/dev/sbpipe0` với quyền đọc ở chế độ blocking.
+3. Tạo một reader thread.
+4. Reader thread gọi `read()` để đọc 32 byte.
+5. Luồng chính chờ khoảng 220 ms.
+6. Kiểm tra reader thread vẫn đang chờ và chưa hoàn thành.
+7. Ghi chuỗi `"WAKEUP_DATA"` từ writer.
+8. Chờ reader thread hoàn thành.
+9. Kiểm tra số byte và nội dung nhận được.
 
-### 9.3. Các tùy chọn kiểm thử
+### 4. Kết quả mong đợi
 
-Chạy chế độ nhanh:
+- Reader phải chuyển sang trạng thái chờ khi buffer rỗng.
+- Reader không được trả về 0 khi vẫn còn writer.
+- Sau khi writer ghi dữ liệu, reader phải được đánh thức.
+- Reader nhận đủ 11 byte `"WAKEUP_DATA"`.
 
-```bash
-sudo ./run_tests.sh --quick
-```
+### 5. Tiêu chí PASS/FAIL
 
-Chạy với thời gian stress tùy chỉnh:
+PASS nếu reader thực sự chờ ít nhất 180 ms và sau đó nhận đúng dữ liệu.
 
-```bash
-sudo ./run_tests.sh --stress-secs=30
-```
-
-Chạy bộ kiểm thử bằng các tệp đã biên dịch:
-
-```bash
-sudo ./run_tests.sh --no-build
-```
-
-Thời gian stress mặc định của bộ kiểm thử là 65 giây.
-
-### 9.4. Danh sách 16 test case
-
-| Test case | Nội dung kiểm thử |
-|:---:|:---|
-| TC-01 | Kiểm tra thiết bị và thao tác mở |
-| TC-02 | Kiểm tra đọc và ghi dữ liệu |
-| TC-03 | Kiểm tra tính độc lập và FIFO |
-| TC-04 | Kiểm tra Blocking Read |
-| TC-05 | Kiểm tra Blocking Write |
-| TC-06 | Kiểm tra EOF |
-| TC-07 | Kiểm tra trạng thái bộ đệm đầy |
-| TC-08 | Kiểm tra Atomic Write và tính toàn vẹn dữ liệu |
-| TC-09 | Kiểm tra Non-blocking I/O |
-| TC-10 | Kiểm tra xử lý tín hiệu |
-| TC-11 | Kiểm tra lỗi truy cập bộ nhớ EFAULT |
-| TC-12 | Kiểm tra giao diện poll |
-| TC-13 | Kiểm tra tham chiếu module và giải phóng tài nguyên |
-| TC-14 | Kiểm thử đồng thời kéo dài |
-| TC-15 | Kiểm tra nhiều kích thước gói dữ liệu |
-| TC-16 | Kiểm tra cảnh báo và lỗi Kernel |
-
-Chi tiết từng trường hợp kiểm thử được trình bày trong `docs/TEST_CASES.md`.
+FAIL nếu reader trả về ngay, bị treo sau khi writer ghi hoặc dữ liệu không chính xác.
 
 ---
 
-## 10. KIỂM THỬ CÁC PHIÊN BẢN LỖI
+## TC-05 – Kiểm tra EOF khi không còn writer
 
-### 10.1. Mục đích
+### 1. Yêu cầu
 
-Ngoài phiên bản driver hoạt động bình thường, dự án xây dựng hai phiên bản có chủ đích chứa lỗi để đánh giá khả năng phát hiện lỗi đồng bộ hóa.
+Khi Ring Buffer rỗng và không còn writer, thao tác `read()` phải trả về 0 để thông báo EOF.
 
-### 10.2. Phiên bản nolock
+Nếu vẫn còn dữ liệu trong Ring Buffer, reader phải đọc hết dữ liệu trước khi nhận EOF.
 
-Phiên bản `nolock` loại bỏ cơ chế bảo vệ Mutex tại các vị trí cần đồng bộ hóa.
+### 2. Điều kiện đầu
 
-Hậu quả có thể xảy ra:
+- Module đã được nạp.
+- Có thể mở thiết bị ở chế độ đọc và ghi.
+- Ring Buffer ban đầu rỗng.
 
-- Race Condition khi nhiều tiến trình truy cập đồng thời.
-- Dữ liệu đọc và ghi không nhất quán.
-- Mất dữ liệu hoặc sai lệch dữ liệu.
-- Không bảo đảm tính toàn vẹn của Ring Buffer.
+### 3. Các bước thực hiện
 
-### 10.3. Phiên bản sleep_lock
+Phần A – Không có writer:
 
-Phiên bản `sleep_lock` tạo tình huống tiến trình phải ngủ trong khi vẫn giữ Mutex.
+1. Mở thiết bị chỉ với quyền đọc ở chế độ blocking.
+2. Gọi `read()`.
+3. Kiểm tra giá trị trả về.
+4. Thực hiện lại với file descriptor `O_NONBLOCK`.
 
-Hậu quả có thể xảy ra:
+Phần B – Writer cuối cùng đóng khi reader đang chờ:
 
-- Tiến trình khác không thể lấy được Mutex.
-- Hoạt động đọc và ghi có thể bị đình trệ.
-- Có nguy cơ gây Deadlock hoặc tình trạng chờ kéo dài.
+1. Mở một writer và một reader.
+2. Tạo reader thread gọi `read()` trên buffer rỗng.
+3. Chờ khoảng 180 ms để xác nhận reader đang chờ.
+4. Đóng file descriptor của writer cuối cùng.
+5. Chờ reader được đánh thức.
+6. Kiểm tra giá trị trả về của `read()`.
 
-### 10.4. Chạy chương trình trình diễn lỗi
+Phần C – Dữ liệu còn lại trước EOF:
+
+1. Mở writer và ghi chuỗi `"TAIL"`.
+2. Đóng writer cuối cùng.
+3. Reader đọc dữ liệu còn lại.
+4. Gọi `read()` lần tiếp theo.
+
+### 4. Kết quả mong đợi
+
+- Khi không có writer và buffer rỗng, `read()` trả về 0.
+- Khi writer cuối cùng đóng, reader đang chờ được đánh thức và nhận EOF.
+- Nếu buffer vẫn còn dữ liệu, reader phải đọc hết dữ liệu trước.
+- Với dữ liệu `"TAIL"`, lần đọc đầu trả về 4 byte và lần đọc sau trả về 0.
+
+### 5. Tiêu chí PASS/FAIL
+
+PASS nếu cả ba tình huống đều trả về đúng kết quả và không có dữ liệu bị bỏ sót.
+
+FAIL nếu reader bị treo, trả về EOF khi vẫn còn dữ liệu hoặc không nhận EOF sau khi writer cuối cùng đóng.
+
+---
+
+## TC-06 – Kiểm tra Partial Write khi dung lượng còn trống
+
+### 1. Yêu cầu
+
+Đối với thao tác ghi lớn hơn 64 byte, khi Ring Buffer còn dung lượng nhưng không đủ cho toàn bộ yêu cầu, `write()` phải ghi lượng dữ liệu tối đa có thể ghi.
+
+### 2. Điều kiện đầu
+
+- Module đã được nạp.
+- Ring Buffer có dung lượng `capacity = 4096`.
+- Buffer ban đầu rỗng.
+
+### 3. Các bước thực hiện
+
+1. Ghi trước 100 byte dữ liệu vào Ring Buffer.
+2. Tính dung lượng còn trống:
+
+   `remain = capacity - 100`
+
+3. Chuẩn bị vùng dữ liệu có kích thước `remain + 512`.
+4. Gọi `write()` một lần với toàn bộ vùng dữ liệu.
+5. Ghi nhận số byte thực tế được ghi.
+6. Đọc toàn bộ dữ liệu trong Ring Buffer.
+7. So sánh dữ liệu đọc được với dữ liệu ban đầu.
+
+### 4. Kết quả mong đợi
+
+Với `capacity = 4096`:
+
+- Dữ liệu ghi trước: 100 byte.
+- Dung lượng còn trống: 3996 byte.
+- Yêu cầu ghi: 4508 byte.
+- `write()` trả về 3996 byte.
+- Tổng dữ liệu trong Ring Buffer là 4096 byte.
+
+### 5. Tiêu chí PASS/FAIL
+
+PASS nếu `write()` trả về đúng số byte còn trống và toàn bộ dữ liệu đọc lại khớp với dữ liệu đã ghi.
+
+FAIL nếu ghi vượt dung lượng, trả về sai số byte hoặc dữ liệu bị sai lệch.
+
+---
+
+## TC-07 – Kiểm tra Blocking Write khi Ring Buffer đầy
+
+### 1. Yêu cầu
+
+Khi Ring Buffer đầy, thao tác `write()` ở chế độ blocking phải chờ đến khi reader giải phóng đủ dung lượng.
+
+### 2. Điều kiện đầu
+
+- Module đã được nạp.
+- Ring Buffer có dung lượng 4096 byte.
+- Writer được mở ở chế độ blocking.
+- Reader có thể đọc dữ liệu từ cùng thiết bị.
+
+### 3. Các bước thực hiện
+
+1. Ghi dữ liệu cho đến khi Ring Buffer đầy 4096 byte.
+2. Tạo writer thread.
+3. Writer thread gọi `write()` để ghi thêm 128 byte.
+4. Chờ khoảng 220 ms.
+5. Kiểm tra writer thread vẫn đang chờ.
+6. Reader đọc toàn bộ 4096 byte trong buffer.
+7. Kiểm tra writer được đánh thức.
+8. Đọc tiếp 128 byte do writer ghi.
+9. So sánh dữ liệu đọc được với dữ liệu ban đầu.
+
+### 4. Kết quả mong đợi
+
+- Writer bị blocking khi Ring Buffer đầy.
+- Writer không được trả về thành công trước khi có đủ dung lượng.
+- Sau khi reader giải phóng dung lượng, writer được đánh thức.
+- Writer ghi thành công đủ 128 byte.
+
+### 5. Tiêu chí PASS/FAIL
+
+PASS nếu writer chờ ít nhất 180 ms và tiếp tục ghi thành công sau khi reader giải phóng dung lượng.
+
+FAIL nếu writer không chờ, bị treo vĩnh viễn hoặc ghi sai số byte.
+
+---
+
+## TC-08 – Kiểm tra tính nguyên tử của thao tác ghi không quá 64 byte
+
+### 1. Yêu cầu
+
+Các thao tác `write()` có kích thước không quá 64 byte phải được thực hiện nguyên tử.
+
+Điều này có nghĩa là:
+
+- Một lần ghi phải được thực hiện trọn vẹn.
+- Không được ghi một phần khi dung lượng còn trống không đủ.
+- Dữ liệu của nhiều writer không được xen kẽ bên trong một gói ghi nguyên tử.
+
+### 2. Điều kiện đầu
+
+- Module đã được nạp.
+- Dung lượng Ring Buffer ít nhất 64 byte.
+- Có thể mở nhiều writer đồng thời.
+- Có một file descriptor writer được giữ mở để tránh EOF trong quá trình kiểm thử.
+
+### 3. Các bước thực hiện
+
+Phần A – Kiểm tra O_NONBLOCK:
+
+1. Tạo trạng thái Ring Buffer chỉ còn 30 byte trống.
+2. Mở file descriptor ghi với `O_NONBLOCK`.
+3. Gọi `write()` với yêu cầu 64 byte.
+4. Kiểm tra giá trị trả về và `errno`.
+
+Phần B – Kiểm tra blocking write:
+
+1. Đưa Ring Buffer về trạng thái chỉ còn 30 byte trống.
+2. Tạo writer thread gọi `write()` 64 byte ở chế độ blocking.
+3. Chờ khoảng 180 ms và xác nhận writer đang chờ.
+4. Reader đọc 34 byte để giải phóng đủ dung lượng.
+5. Kiểm tra writer được đánh thức và ghi đủ 64 byte.
+
+Phần C – Kiểm tra nhiều writer đồng thời:
+
+1. Tạo 4 writer thread.
+2. Mỗi writer gửi 500 packet, mỗi packet có kích thước 64 byte.
+3. Mỗi packet chứa các trường:
+   - `magic`: giá trị nhận diện packet.
+   - `writer_id`: định danh writer.
+   - `seq`: số thứ tự packet.
+   - `csum`: checksum.
+   - Payload 48 byte được tạo theo dữ liệu riêng của writer.
+4. Tạo một reader thread đọc từng packet 64 byte.
+5. Kiểm tra `magic`, `writer_id`, `seq`, payload và checksum.
+6. Đối chiếu số packet nhận được với tổng số packet đã gửi.
+
+### 4. Kết quả mong đợi
+
+- Khi chỉ còn 30 byte trống, yêu cầu ghi nguyên tử 64 byte ở chế độ `O_NONBLOCK` phải trả về `-1/EAGAIN`.
+- Với chế độ blocking, writer phải chờ đến khi có đủ 64 byte trống.
+- Sau khi có đủ dung lượng, thao tác ghi phải trả về 64.
+- Tổng số packet phải bằng 2000.
+- Không có packet bị trộn, mất, trùng hoặc sai checksum.
+- Số thứ tự packet của từng writer phải hợp lệ.
+
+### 5. Tiêu chí PASS/FAIL
+
+PASS nếu cả ba phần kiểm tra đều đạt và 2000 packet được xác nhận toàn vẹn.
+
+FAIL nếu thao tác ghi nguyên tử bị ghi một phần, dữ liệu bị xen kẽ hoặc packet không hợp lệ.
+
+---
+
+## TC-09 – Kiểm tra chế độ O_NONBLOCK
+
+### 1. Yêu cầu
+
+Khi file descriptor được mở với `O_NONBLOCK`, các thao tác không thể tiếp tục ngay lập tức phải trả về `EAGAIN` thay vì chuyển sang trạng thái chờ.
+
+### 2. Điều kiện đầu
+
+- Module đã được nạp.
+- Có writer được giữ mở để buffer rỗng không bị hiểu là EOF.
+- Có thể tạo trạng thái buffer rỗng và buffer đầy.
+
+### 3. Các bước thực hiện
+
+Phần A – Nonblocking Read:
+
+1. Mở thiết bị với quyền đọc và `O_NONBLOCK`.
+2. Đảm bảo Ring Buffer rỗng.
+3. Gọi `read()`.
+4. Kiểm tra giá trị trả về và `errno`.
+
+Phần B – Nonblocking Write:
+
+1. Đưa Ring Buffer về trạng thái đầy.
+2. Mở thiết bị với quyền ghi và `O_NONBLOCK`.
+3. Gọi `write()` với yêu cầu 1 byte.
+4. Gọi tiếp `write()` với yêu cầu 16 byte.
+5. Kiểm tra giá trị trả về của hai thao tác.
+
+### 4. Kết quả mong đợi
+
+- Đọc khi buffer rỗng nhưng vẫn còn writer trả về `-1/EAGAIN`.
+- Ghi khi buffer đầy trả về `-1/EAGAIN`.
+- Không có thao tác nào bị blocking.
+
+### 5. Tiêu chí PASS/FAIL
+
+PASS nếu cả ba thao tác đều trả về `-1/EAGAIN`.
+
+FAIL nếu thao tác bị chặn hoặc trả về mã lỗi không đúng.
+
+---
+
+## TC-10 – Kiểm tra tín hiệu ngắt thao tác đang chờ
+
+### 1. Yêu cầu
+
+Các thao tác blocking phải có khả năng bị ngắt bởi tín hiệu.
+
+Khi tín hiệu đến trong lúc tiến trình đang chờ, kernel xử lý lỗi nội bộ `-ERESTARTSYS`; ở không gian người dùng, thao tác phải biểu hiện bằng `-1/EINTR` trong điều kiện signal handler không sử dụng `SA_RESTART`.
+
+### 2. Điều kiện đầu
+
+- Module đã được nạp.
+- Có thể tạo trạng thái reader chờ dữ liệu.
+- Có thể tạo trạng thái writer chờ dung lượng.
+- Signal handler cho `SIGUSR1` được cài đặt với `sa_flags = 0`.
+
+### 3. Các bước thực hiện
+
+Phần A – Ngắt Blocking Read:
+
+1. Mở writer và reader.
+2. Đảm bảo Ring Buffer rỗng.
+3. Tạo reader thread gọi `read()`.
+4. Chờ khoảng 160 ms để reader đi vào trạng thái chờ.
+5. Gửi `SIGUSR1` đến reader thread bằng `pthread_kill()`.
+6. Kiểm tra kết quả trả về.
+
+Phần B – Ngắt Blocking Write:
+
+1. Đưa Ring Buffer về trạng thái đầy.
+2. Tạo writer thread gọi `write()` ở chế độ blocking.
+3. Chờ khoảng 160 ms.
+4. Gửi `SIGUSR1` đến writer thread.
+5. Kiểm tra kết quả trả về.
+
+### 4. Kết quả mong đợi
+
+- Blocking Read bị ngắt và trả về `-1/EINTR`.
+- Blocking Write bị ngắt và trả về `-1/EINTR`.
+- Signal handler được gọi trong cả hai trường hợp.
+- Không có deadlock hoặc treo tiến trình.
+
+### 5. Tiêu chí PASS/FAIL
+
+PASS nếu cả hai thao tác đều bị ngắt đúng cách và signal handler được gọi.
+
+FAIL nếu thao tác không bị ngắt, bị treo hoặc trả về mã lỗi không đúng.
+
+---
+
+## TC-11 – Kiểm tra EFAULT và tính toàn vẹn Ring Buffer
+
+### 1. Yêu cầu
+
+Driver phải xử lý đúng các con trỏ người dùng không hợp lệ.
+
+Khi `copy_to_user()` hoặc `copy_from_user()` gặp lỗi, thao tác phải trả về `EFAULT` và trạng thái Ring Buffer không được thay đổi.
+
+### 2. Điều kiện đầu
+
+- Module đã được nạp.
+- Ring Buffer có thể chứa dữ liệu kiểm tra.
+- Có thể sử dụng `mmap()` và `mprotect()` để tạo vùng nhớ không hợp lệ.
+
+### 3. Các bước thực hiện
+
+1. Cấp phát hai trang nhớ liên tiếp bằng `mmap()`.
+2. Sử dụng `mprotect()` đặt trang thứ hai thành `PROT_NONE`.
+3. Tạo các con trỏ kiểm thử:
+   - Con trỏ `NULL`.
+   - Con trỏ nằm trong vùng `PROT_NONE`.
+   - Con trỏ bắt đầu ở cuối trang hợp lệ và vùng dữ liệu vượt sang trang không hợp lệ.
+4. Đưa trạng thái Ring Buffer về vị trí gần cuối vùng nhớ, tại `capacity - 6`.
+5. Ghi dữ liệu sentinel `"SENTINEL_1234567"` gồm 16 byte vào Ring Buffer.
+6. Gọi `read()` với ba con trỏ không hợp lệ.
+7. Gọi `write()` với ba con trỏ không hợp lệ.
+8. Đọc lại dữ liệu sentinel bằng con trỏ hợp lệ.
+9. Kiểm tra nội dung và trạng thái Ring Buffer.
+
+### 4. Kết quả mong đợi
+
+- Cả ba trường hợp `read()` đều trả về `-1/EFAULT`.
+- Cả ba trường hợp `write()` đều trả về `-1/EFAULT`.
+- Dữ liệu sentinel 16 byte vẫn được giữ nguyên.
+- Không xuất hiện dữ liệu thừa hoặc mất dữ liệu.
+- Trạng thái Ring Buffer không bị thay đổi bởi các thao tác lỗi.
+
+### 5. Tiêu chí PASS/FAIL
+
+PASS nếu cả 6 thao tác đều trả về `EFAULT` và dữ liệu sentinel được bảo toàn 100%.
+
+FAIL nếu có thao tác trả về sai mã lỗi hoặc dữ liệu trong Ring Buffer bị thay đổi.
+
+---
+
+## TC-12 – Kiểm tra poll() và trạng thái sẵn sàng
+
+### 1. Yêu cầu
+
+Hàm `poll()` phải thông báo chính xác trạng thái sẵn sàng đọc và ghi của thiết bị.
+
+Các trạng thái cần kiểm tra:
+
+- `POLLIN`: Có dữ liệu để đọc.
+- `POLLOUT`: Có dung lượng để ghi.
+- `POLLHUP`: Trạng thái kết thúc khi không còn writer.
+
+### 2. Điều kiện đầu
+
+- Module đã được nạp.
+- Có writer và reader mở trên cùng thiết bị.
+- Ring Buffer ban đầu rỗng.
+
+### 3. Các bước thực hiện
+
+1. Kiểm tra poll khi Ring Buffer rỗng và vẫn còn writer.
+2. Ghi 8 byte dữ liệu vào buffer.
+3. Kiểm tra poll khi buffer có dữ liệu nhưng chưa đầy.
+4. Ghi tiếp cho đến khi buffer đầy.
+5. Kiểm tra poll khi buffer đầy.
+6. Reader đọc toàn bộ dữ liệu.
+7. Kiểm tra poll sau khi buffer được giải phóng.
+8. Tạo một thread gọi `poll(POLLIN)` khi buffer rỗng.
+9. Ghi 4 byte để đánh thức poll thread.
+10. Tạo một poll thread khác chờ `POLLIN`.
+11. Đóng writer cuối cùng.
+12. Kiểm tra sự kiện được trả về.
+
+### 4. Kết quả mong đợi
+
+| Trạng thái | POLLIN | POLLOUT |
+|---|---:|---:|
+| Buffer rỗng, còn writer | 0 | 1 |
+| Buffer có dữ liệu, còn chỗ | 1 | 1 |
+| Buffer đầy | 1 | 0 |
+| Buffer được đọc hết | 0 | 1 |
+
+Ngoài ra:
+
+- Poll đang chờ đọc phải được đánh thức khi writer ghi dữ liệu.
+- Khi writer cuối cùng đóng, poll phải thông báo `POLLHUP`.
+
+### 5. Tiêu chí PASS/FAIL
+
+PASS nếu tất cả trạng thái poll và sự kiện đánh thức được kiểm tra đúng.
+
+FAIL nếu các cờ readiness không phản ánh đúng trạng thái Ring Buffer hoặc poll không được đánh thức.
+
+---
+
+## TC-13 – Kiểm tra tham chiếu module và giải phóng tài nguyên
+
+### 1. Yêu cầu
+
+Driver phải ngăn việc gỡ module khi vẫn còn file descriptor đang mở.
+
+Sau khi tất cả file descriptor được đóng, module phải được gỡ thành công và giải phóng đầy đủ tài nguyên.
+
+### 2. Điều kiện đầu
+
+- Module `sbpipe.ko` đã được nạp.
+- Hai device node đã được tạo.
+- Không có tiến trình khác đang sử dụng thiết bị.
+
+### 3. Các bước thực hiện
+
+1. Mở `/dev/sbpipe0` trong một tiến trình chạy nền.
+2. Giữ file descriptor mở trong khoảng 3 giây.
+3. Thực hiện `rmmod sbpipe`.
+4. Kiểm tra kết quả của lệnh gỡ module.
+5. Chờ tiến trình nền kết thúc và đóng file descriptor.
+6. Thực hiện lại `rmmod sbpipe`.
+7. Kiểm tra các tài nguyên sau khi unload:
+   - Device node `/dev/sbpipe0`.
+   - Device node `/dev/sbpipe1`.
+   - Entry trong `/proc/modules`.
+   - Đăng ký major number trong `/proc/devices`.
+   - Thư mục `/sys/class/sbpipe`.
+
+### 4. Kết quả mong đợi
+
+- Lần `rmmod` đầu tiên phải bị từ chối khi file descriptor còn mở.
+- Sau khi file descriptor được đóng, `rmmod` phải thành công.
+- Hai device node được xóa.
+- Module không còn trong `/proc/modules`.
+- Major number được giải phóng khỏi `/proc/devices`.
+- `/sys/class/sbpipe` không còn tồn tại.
+
+### 5. Tiêu chí PASS/FAIL
+
+PASS nếu module không thể bị gỡ khi thiết bị đang được sử dụng và có thể unload sạch sau khi đóng file descriptor.
+
+FAIL nếu module bị gỡ khi vẫn còn file đang mở hoặc tài nguyên còn tồn tại sau khi unload.
+
+---
+
+## TC-14 – Kiểm tra tải đồng thời 4 writer và 4 reader trong 65 giây
+
+### 1. Yêu cầu
+
+Kiểm tra tính toàn vẹn dữ liệu và khả năng đồng bộ hóa khi nhiều tiến trình đọc và ghi hoạt động đồng thời trong thời gian dài.
+
+Đây là stress test chính nhằm đánh giá:
+
+- Tính an toàn khi truy cập Ring Buffer đồng thời.
+- Không mất dữ liệu.
+- Không trùng dữ liệu.
+- Không sai thứ tự packet.
+- Không xảy ra race condition.
+
+### 2. Điều kiện đầu
+
+- Module đã được nạp.
+- `/dev/sbpipe0` hoạt động bình thường.
+- Môi trường có ít nhất 2 CPU khả dụng.
+- Có 4 writer thread và 4 reader thread.
+- Thời gian kiểm thử mặc định là 65 giây.
+
+### 3. Các bước thực hiện
+
+1. Mở một file descriptor writer được giữ trong luồng chính để tránh EOF trước khi các writer khác hoàn tất.
+2. Tạo 4 reader thread.
+3. Tạo 4 writer thread.
+4. Mỗi writer tạo các packet có kích thước 32 byte.
+5. Mỗi packet bao gồm:
+   - `magic`: Giá trị nhận diện packet.
+   - `writer_id`: Định danh writer.
+   - `sequence`: Số thứ tự packet.
+   - `payload`: Dữ liệu được tạo từ hàm SplitMix64.
+   - `checksum`: Giá trị kiểm tra tính toàn vẹn.
+6. Các writer liên tục ghi packet vào `/dev/sbpipe0`.
+7. Các reader đồng thời đọc packet và kiểm tra:
+   - Kích thước packet.
+   - Giá trị magic.
+   - Writer ID.
+   - Sequence.
+   - Payload.
+   - Checksum.
+8. Duy trì kiểm thử trong 65 giây.
+9. Dừng các writer và đóng file descriptor tương ứng.
+10. Đóng file descriptor writer được giữ trong luồng chính để reader có thể nhận EOF sau khi đọc hết dữ liệu còn lại.
+11. Tổng hợp số packet, XOR hash và sum hash của từng writer.
+12. So sánh thống kê phía ghi và phía đọc.
+
+### 4. Kết quả mong đợi
+
+- 4 writer và 4 reader hoạt động đồng thời trong ít nhất 60 giây.
+- Không xuất hiện packet sai magic hoặc checksum.
+- Không xuất hiện packet bị trộn dữ liệu.
+- Sequence hợp lệ theo từng writer.
+- Tổng số packet đọc bằng tổng số packet ghi.
+- XOR hash và sum hash giữa phía ghi và phía đọc khớp nhau.
+
+### 5. Tiêu chí PASS/FAIL
+
+PASS nếu toàn bộ dữ liệu được xác nhận hợp lệ, số packet và các giá trị hash khớp nhau.
+
+FAIL nếu phát hiện packet sai định dạng, sai checksum, sai sequence hoặc số liệu thống kê không khớp.
+
+---
+
+## TC-15 – Kiểm tra truyền dữ liệu với nhiều kích thước khác nhau
+
+### 1. Yêu cầu
+
+Kiểm tra tính toàn vẹn dữ liệu khi nhiều writer và reader hoạt động đồng thời với các kích thước ghi lớn hơn 64 byte.
+
+Test case này tập trung vào tính bảo toàn dữ liệu theo byte, không yêu cầu bảo toàn ranh giới giữa các lần ghi lớn hơn 64 byte.
+
+### 2. Điều kiện đầu
+
+- Module đã được nạp.
+- `/dev/sbpipe1` đang hoạt động.
+- Có 2 writer và 2 reader.
+- Có một file descriptor writer được giữ mở trong luồng chính để tránh EOF quá sớm.
+
+### 3. Các bước thực hiện
+
+1. Mở `/dev/sbpipe1`.
+2. Tạo 2 writer thread.
+3. Tạo 2 reader thread.
+4. Các writer ghi dữ liệu với các kích thước khác nhau:
+   - 17 byte.
+   - 199 byte.
+   - 513 byte.
+   - 1500 byte.
+5. Duy trì hoạt động trong khoảng 3 giây.
+6. Thống kê số byte đã ghi theo từng giá trị byte từ 0 đến 255.
+7. Sau khi writer kết thúc, đóng file descriptor writer được giữ trong luồng chính.
+8. Reader tiếp tục đọc hết dữ liệu còn lại cho đến EOF.
+9. Thống kê số byte đã đọc theo từng giá trị byte.
+10. So sánh tổng số byte và histogram của hai phía.
+
+### 4. Kết quả mong đợi
+
+- Hai writer và hai reader hoạt động đồng thời.
+- Có dữ liệu được ghi và đọc trong suốt quá trình kiểm thử.
+- Tổng số byte ghi bằng tổng số byte đọc.
+- Histogram của 256 giá trị byte giữa phía ghi và phía đọc khớp nhau.
+- Không xuất hiện mất hoặc trùng dữ liệu.
+
+### 5. Tiêu chí PASS/FAIL
+
+PASS nếu tổng số byte và toàn bộ histogram đều khớp nhau.
+
+FAIL nếu có sai lệch số byte hoặc bất kỳ giá trị histogram nào không trùng khớp.
+
+---
+
+## TC-16 – Kiểm tra cảnh báo và lỗi phát sinh trong kernel
+
+### 1. Yêu cầu
+
+Kiểm tra log kernel sau quá trình kiểm thử nhằm phát hiện các lỗi nghiêm trọng hoặc cảnh báo liên quan đến driver.
+
+Các nhóm lỗi cần kiểm tra:
+
+- `Oops`
+- `BUG:`
+- `WARNING:`
+- `Call Trace`
+- `lockdep`
+- `KASAN`
+- `UBSAN`
+- `segfault`
+
+### 2. Điều kiện đầu
+
+- Môi trường kiểm thử đang chạy trên kernel ARM64.
+- Có quyền đọc `dmesg`.
+- Các test case chức năng đã hoàn thành.
+- Có thể tạo dấu mốc bắt đầu quá trình kiểm thử trong kernel log.
+
+### 3. Các bước thực hiện
+
+1. Ghi dấu mốc bắt đầu kiểm thử vào kernel log, ví dụ `SBPIPE_TEST_START`.
+2. Chạy toàn bộ bộ kiểm thử chức năng.
+3. Thu thập log kernel sau khi các test case kết thúc.
+4. Lọc các dòng log xuất hiện sau dấu mốc.
+5. Tìm kiếm các từ khóa:
+   - `Oops`
+   - `BUG:`
+   - `WARNING:`
+   - `Call Trace`
+   - `lockdep`
+   - `KASAN`
+   - `UBSAN`
+   - `segfault`
+6. Đếm số lần xuất hiện của từng nhóm lỗi.
+7. Ghi kết quả vào log kiểm thử.
+
+### 4. Kết quả mong đợi
+
+Không xuất hiện lỗi hoặc cảnh báo thuộc các nhóm cần kiểm tra.
+
+Các bộ đếm lỗi phải bằng 0.
+
+### 5. Tiêu chí PASS/FAIL
+
+PASS nếu tất cả nhóm lỗi được kiểm tra đều có số lần xuất hiện bằng 0.
+
+FAIL nếu phát hiện bất kỳ lỗi hoặc cảnh báo nào thuộc phạm vi kiểm tra.
+
+---
+
+# 4. Bảng truy vết yêu cầu và Test Case
+
+Bảng dưới đây thể hiện mối liên hệ giữa các yêu cầu của đề bài và các test case tương ứng.
+
+| Mã yêu cầu | Nội dung yêu cầu | Test case |
+|---|---|---|
+| H1–H3 | `read()`: có dữ liệu thì đọc; buffer rỗng nhưng còn writer thì chờ; buffer rỗng và hết writer thì EOF | TC-03, TC-04, TC-05 |
+| H4–H5 | `write()`: còn chỗ thì ghi tối đa có thể; buffer đầy thì chờ | TC-06, TC-07 |
+| H6 | Ghi không quá 64 byte phải nguyên tử, không bị xen kẽ giữa các writer | TC-08, TC-14 |
+| H7 | Hỗ trợ chế độ `O_NONBLOCK` | TC-09 |
+| H8 | Tín hiệu có thể ngắt thao tác đang chờ | TC-10 |
+| H9 | Xử lý con trỏ người dùng không hợp lệ và bảo toàn buffer | TC-11 |
+| H10 | Thông báo trạng thái qua `poll()` | TC-12 |
+| H11 | Từ chối `rmmod` khi còn file đang mở và giải phóng tài nguyên sau đó | TC-13 |
+| Đ1 | Nhiều reader và writer không làm mất hoặc sai lệch dữ liệu | TC-14, TC-15 |
+| Đ2 | Không ngủ khi giữ spinlock hoặc mutex mà tiến trình đánh thức cần lấy | TC-16, TC-04, TC-07 |
+| Đ3 | Kernel không phát sinh Oops, BUG hoặc WARNING | TC-16 |
+| C1–C4 | Module, hai thiết bị, Ring Buffer riêng, khóa riêng, wait queue riêng, capacity cấu hình được và stream device | TC-01, TC-02, TC-13 |
+| K1 | Stress test tối thiểu 60 giây với ít nhất 4 writer và 4 reader | TC-14 |
+| K2 | Bộ kiểm thử phát hiện được các lỗi chủ động cài vào driver | TC-08, TC-14 và mục 6 |
+
+---
+
+# 5. Kiểm tra dung lượng Ring Buffer – CAP
+
+## 5.1. Mục đích
+
+Ngoài 16 test case chính, dự án cung cấp bài kiểm tra riêng nhằm đánh giá khả năng hoạt động của driver với các giá trị `capacity` khác nhau.
+
+Bài kiểm tra này xác nhận:
+
+- Module nhận đúng tham số dung lượng.
+- Mỗi thiết bị được cấp phát đúng dung lượng.
+- Các thao tác đọc/ghi vẫn hoạt động với dung lượng đã cấu hình.
+- Driver xử lý đúng trạng thái đầy và rỗng.
+
+## 5.2. Các mức dung lượng kiểm thử
+
+| Cấu hình | Dung lượng Ring Buffer |
+|---|---:|
+| CAP-512 | 512 byte |
+| CAP-1024 | 1024 byte |
+| CAP-4096 | 4096 byte |
+| CAP-8192 | 8192 byte |
+
+## 5.3. Cách thực hiện
+
+Chạy riêng từng mức dung lượng bằng script:
+
+```bash
+sudo ./run_capacity_test.sh 512
+sudo ./run_capacity_test.sh 1024
+sudo ./run_capacity_test.sh 4096
+sudo ./run_capacity_test.sh 8192
+```
+
+Mỗi lần chạy script tự quản lý quá trình nạp module với tham số `capacity` tương ứng và thực hiện các kiểm tra được định nghĩa trong chương trình.
+
+## 5.4. Tiêu chí đánh giá
+
+PASS nếu driver khởi tạo đúng dung lượng, các thao tác kiểm tra hoạt động chính xác và tài nguyên được giải phóng sau khi kết thúc.
+
+Lưu ý: Các cấu hình dung lượng quá nhỏ có thể không đáp ứng yêu cầu ghi nguyên tử 64 byte hoặc các điều kiện của một số test case. Vì vậy, cần phân biệt kết quả kiểm tra tham số `capacity` với kết quả của bộ 16 test case chính.
+
+---
+
+# 6. Kiểm chứng khả năng phát hiện lỗi đồng bộ hóa
+
+## 6.1. Mục đích
+
+Dự án xây dựng hai biến thể driver có lỗi chủ động nhằm đánh giá khả năng phát hiện lỗi của bộ kiểm thử:
+
+1. `BUG_MODE=nolock`: Bỏ cơ chế bảo vệ mutex.
+2. `BUG_MODE=sleep_lock`: Giữ mutex trong khi tiến trình đi vào trạng thái chờ.
+
+Các biến thể này được sử dụng riêng cho mục đích kiểm thử. Không sử dụng chúng làm phiên bản driver chính thức.
+
+## 6.2. Biến thể NOLOCK – Thiếu bảo vệ mutex
+
+### Hiện tượng
+
+Khi không có mutex bảo vệ, nhiều writer và reader có thể đồng thời cập nhật các biến dùng chung:
+
+- `head`
+- `tail`
+- `count`
+- `buf`
+
+Điều này có thể gây race condition, mất cập nhật, ghi đè dữ liệu hoặc làm sai thứ tự packet.
+
+### Test case phát hiện
+
+| Test case | Hiện tượng |
+|---|---|
+| TC-08 | Phát hiện packet sai cấu trúc, sai checksum hoặc sai thứ tự |
+| TC-14 | Phát hiện packet bị trộn và thống kê phía ghi/đọc không khớp |
+
+### Tiêu chí xác nhận lỗi
+
+Biến thể NOLOCK được xem là đã bị phát hiện nếu các test case kiểm tra tính nguyên tử hoặc tính toàn vẹn dữ liệu thất bại.
+
+## 6.3. Biến thể SLEEP_LOCK – Giữ mutex khi chờ
+
+### Hiện tượng
+
+Khi tiến trình gọi `wait_event_interruptible()` nhưng vẫn giữ mutex, tiến trình khác không thể lấy khóa để thay đổi trạng thái và đánh thức tiến trình đang chờ.
+
+Ví dụ:
+
+- Reader giữ mutex khi buffer rỗng, khiến writer không thể lấy khóa để ghi dữ liệu.
+- Writer giữ mutex khi buffer đầy, khiến reader không thể lấy khóa để giải phóng dung lượng.
+
+Kết quả là các tiến trình có thể chờ lẫn nhau và gây deadlock.
+
+### Test case phát hiện
+
+| Test case | Hiện tượng |
+|---|---|
+| TC-04 | Reader bị timeout khi chờ dữ liệu |
+| TC-07 | Writer bị timeout khi chờ dung lượng trống |
+
+### Tiêu chí xác nhận lỗi
+
+Biến thể SLEEP_LOCK được xem là đã bị phát hiện nếu các thao tác blocking không thể tiếp tục và vượt quá thời gian timeout của test.
+
+## 6.4. Chạy kiểm chứng các biến thể lỗi
+
+Chạy script kiểm chứng:
 
 ```bash
 sudo ./scripts/demo_bugs.sh --no-build
 ```
 
-Script sử dụng các phiên bản Kernel Module lỗi đã được biên dịch sẵn và chương trình kiểm thử để trình diễn những vấn đề đồng bộ hóa.
+Script thực hiện:
+
+1. Nạp biến thể NOLOCK.
+2. Chạy TC-08 và TC-14.
+3. Ghi nhận các lỗi dữ liệu.
+4. Gỡ module biến thể.
+5. Nạp biến thể SLEEP_LOCK.
+6. Chạy TC-04 và TC-07.
+7. Ghi nhận các trường hợp timeout.
+8. Gỡ module và lưu log.
+
+Sau khi hoàn tất kiểm chứng, cần khởi động lại QEMU trước khi chạy lại bộ kiểm thử driver chính thức để bảo đảm môi trường sạch.
 
 ---
 
-## 11. KIỂM THỬ DUNG LƯỢNG RING BUFFER
+# 7. Cách chạy bộ kiểm thử
 
-### 11.1. Mục đích
-
-Ngoài bộ kiểm thử chính gồm 16 test case, dự án cung cấp script riêng để kiểm tra khả năng hoạt động của Ring Buffer với các mức dung lượng khác nhau.
-
-Phần kiểm thử này độc lập với `run_tests.sh` và không được tính vào tổng số 16 test case.
-
-### 11.2. Thực hiện kiểm thử
-
-Kiểm thử dung lượng 512 byte:
+## 7.1. Chạy toàn bộ 16 test case
 
 ```bash
-sudo ./run_capacity_test.sh 512
+sudo ./run_tests.sh --no-build
 ```
 
-Kiểm thử dung lượng 1024 byte:
+Script tự động quản lý quá trình nạp và gỡ module, thực hiện toàn bộ 16 test case và tổng hợp kết quả.
+
+## 7.2. Chạy chế độ nhanh
 
 ```bash
-sudo ./run_capacity_test.sh 1024
+sudo ./run_tests.sh --quick
 ```
 
-Kiểm thử dung lượng 4096 byte:
+Chế độ nhanh phù hợp để kiểm tra chức năng trong quá trình phát triển. Thời gian stress test được rút ngắn theo cấu hình của script.
+
+## 7.3. Tùy chỉnh thời gian stress test
+
+Ví dụ chạy stress test trong 30 giây:
 
 ```bash
-sudo ./run_capacity_test.sh 4096
+sudo ./run_tests.sh --stress-secs=30
 ```
 
-Kiểm thử dung lượng 8192 byte:
+Lưu ý: Đây là cấu hình kiểm tra nhanh, không thay thế lần chạy stress test tối thiểu 60 giây theo yêu cầu.
+
+## 7.4. Kết hợp các tùy chọn
 
 ```bash
-sudo ./run_capacity_test.sh 8192
+sudo ./run_tests.sh --quick --no-build
 ```
 
-### 11.3. Ý nghĩa
-
-Việc thay đổi dung lượng giúp đánh giá:
-
-- Khả năng xử lý khi Ring Buffer có kích thước nhỏ.
-- Hoạt động khi bộ đệm đầy hoặc rỗng.
-- Tính đúng đắn của cơ chế vòng.
-- Tính ổn định của thao tác đọc và ghi với nhiều dung lượng khác nhau.
+Tùy chọn `--no-build` sử dụng các file đã biên dịch sẵn, không thực hiện biên dịch lại.
 
 ---
 
-## 12. KẾT QUẢ THỰC NGHIỆM
+# 8. Kết quả kiểm thử tham chiếu
 
-### 12.1. Kết quả tổng quát
+Lần chạy kiểm thử cuối cùng được thực hiện trên môi trường Debian 12 ARM64, kernel Linux 7.0.0, với dung lượng Ring Buffer mặc định 4096 byte.
 
-Bộ kiểm thử chính được thiết kế với 16 test case, bao phủ các chức năng cơ bản, cơ chế đồng bộ hóa, xử lý lỗi và kiểm thử đồng thời.
+## 8.1. Kết quả 16 test case
 
-| Chỉ tiêu | Giá trị |
-|:---|---:|
+| Test ID | Kết quả | Nội dung xác nhận |
+|---|---|---|
+| TC-01 | PASS | Hai thiết bị độc lập, dung lượng 4096 byte |
+| TC-02 | PASS | 3 lseek, 1 pread và 1 pwrite trả về ESPIPE |
+| TC-03 | PASS | FIFO, partial read và wrap-around |
+| TC-04 | PASS | Reader được đánh thức sau 234 ms |
+| TC-05 | PASS | EOF đúng thời điểm, dữ liệu TAIL được đọc hết |
+| TC-06 | PASS | Ghi đúng 3996 byte còn trống |
+| TC-07 | PASS | Writer được đánh thức sau khi buffer được giải phóng |
+| TC-08 | PASS | 2000 packet 64 byte toàn vẹn |
+| TC-09 | PASS | Các thao tác nonblocking trả về EAGAIN |
+| TC-10 | PASS | Read và write bị ngắt bằng SIGUSR1 |
+| TC-11 | PASS | 6 thao tác lỗi trả về EFAULT, sentinel không đổi |
+| TC-12 | PASS | Các trạng thái POLLIN, POLLOUT và POLLHUP chính xác |
+| TC-13 | PASS | Module được gỡ an toàn, tài nguyên được giải phóng |
+| TC-14 | PASS | 4 writer và 4 reader trong 65 giây |
+| TC-15 | PASS | Dữ liệu nhiều kích thước được bảo toàn |
+| TC-16 | PASS | Không phát hiện lỗi kernel thuộc phạm vi kiểm tra |
+
+## 8.2. Số liệu stress test
+
+| Thông số | TC-14 | TC-15 |
+|---|---:|---:|
+| Thiết bị | `/dev/sbpipe0` | `/dev/sbpipe1` |
+| Writer | 4 | 2 |
+| Reader | 4 | 2 |
+| Thời gian | 65 giây | 3 giây |
+| Kích thước packet | 32 byte | 17, 199, 513, 1500 byte |
+| Tổng dữ liệu ghi | 44.468.608 byte | 27.252.699 byte |
+| Tổng dữ liệu đọc | 44.468.608 byte | 27.252.699 byte |
+| Kết quả | MATCH | MATCH |
+
+TC-14 ghi nhận 1.389.644 packet được truyền thành công. Tổng số byte ghi và đọc khớp nhau.
+
+TC-15 xác nhận tổng số byte ghi và đọc khớp nhau, đồng thời histogram của dữ liệu hai phía được đối chiếu thành công.
+
+## 8.3. Kết quả kiểm tra kernel
+
+| Nhóm lỗi | Số lần xuất hiện |
+|---|---:|
+| Oops | 0 |
+| BUG | 0 |
+| WARNING | 0 |
+| Call Trace | 0 |
+| lockdep | 0 |
+| KASAN | 0 |
+| UBSAN | 0 |
+| segfault | 0 |
+
+<badge-placeholder/>
+
+Kết quả tổng hợp lần chạy cuối:
+
+| Chỉ tiêu | Kết quả |
+|---|---:|
 | Tổng số test case | 16 |
-| Số test PASS | 16 |
-| Số test FAIL | 0 |
-| Tỷ lệ thành công | 100% |
-| Kết quả tổng thể | PASS |
+| PASS | 16 |
+| FAIL | 0 |
+| Exit code | 0 |
+| Kết luận | ALL TESTS PASSED |
 
-### 12.2. Kết quả kiểm thử đồng thời TC-14
+## 8.4. Kết quả kiểm chứng biến thể lỗi
 
-TC-14 thực hiện kiểm thử đồng thời với nhiều tiến trình đọc và ghi trong thời gian 65 giây.
+| Biến thể | Test case | Kết quả quan sát |
+|---|---|---|
+| NOLOCK | TC-08 | FAIL – Lỗi tính toàn vẹn packet |
+| NOLOCK | TC-14 | FAIL – Packet bị trộn, thống kê không khớp |
+| SLEEP_LOCK | TC-04 | TIMEOUT – Reader không được đánh thức |
+| SLEEP_LOCK | TC-07 | TIMEOUT – Writer không thể tiếp tục |
 
-| Nhóm thông số | Chỉ tiêu | Kết quả |
-|:---|:---|---:|
-| Cấu hình | Số Writer | 4 |
-| Cấu hình | Số Reader | 4 |
-| Cấu hình | Kích thước packet | 32 byte |
-| Thời gian | Thời gian kiểm thử | 65 giây |
-| Dữ liệu | Tổng packet ghi | 1.389.644 |
-| Dữ liệu | Tổng packet đọc | 1.389.644 |
-| Dữ liệu | Tổng byte ghi | 44.468.608 byte |
-| Dữ liệu | Tổng byte đọc | 44.468.608 byte |
-| Đối chiếu | Tính toàn vẹn dữ liệu | MATCH |
-
-Kết quả cho thấy số lượng dữ liệu ghi và đọc khớp nhau trong lần thực nghiệm được ghi nhận.
-
-### 12.3. Kiểm tra trạng thái Kernel
-
-| Thành phần kiểm tra | Ý nghĩa | Kết quả ghi nhận |
-|:---|:---|:---:|
-| Kernel Oops | Lỗi nghiêm trọng trong Kernel | Không phát hiện |
-| BUG | Phát hiện lỗi nội bộ Kernel | Không phát hiện |
-| WARNING | Cảnh báo Kernel | Không phát hiện |
-| Lockdep | Phát hiện vấn đề khóa và đồng bộ | Không phát hiện |
-| KASAN | Phát hiện lỗi truy cập bộ nhớ | Không phát hiện |
-| UBSAN | Phát hiện hành vi không xác định | Không phát hiện |
+Bộ kiểm thử đã phát hiện được cả hai nhóm lỗi đồng bộ hóa được chủ động tạo ra.
 
 ---
 
-## 13. LOG KIỂM THỬ
+# 9. Tiêu chí kết luận
 
-### 13.1. Vị trí lưu log
+Bộ kiểm thử SBPIPE được xem là đạt yêu cầu khi thỏa mãn các điều kiện:
 
-Các tệp log được lưu trong thư mục:
-
-```text
-logs/
-```
-
-Log giúp theo dõi:
-
-- Kết quả từng test case.
-- Thời gian thực hiện.
-- Thông tin đọc và ghi dữ liệu.
-- Kết quả kiểm thử đồng thời.
-- Thông báo lỗi và cảnh báo Kernel.
-
-### 13.2. Kiểm tra danh sách log
-
-```bash
-ls -lh logs/
-```
-
-### 13.3. Xem nội dung log
-
-```bash
-cat logs/test_run_20261222_084320.log
-```
-
-### 13.4. Theo dõi log theo thời gian thực
-
-```bash
-tail -f logs/test_run_20261222_084320.log
-```
-
-Tên tệp trên là ví dụ cho lần chạy kiểm thử được ghi nhận ngày 22/12/2026.
+1. Cả 16 test case chính đều đạt.
+2. Hai thiết bị hoạt động độc lập.
+3. Dữ liệu được truyền theo đúng thứ tự FIFO.
+4. Các thao tác blocking và nonblocking hoạt động đúng đặc tả.
+5. Các thao tác ghi không quá 64 byte bảo đảm tính nguyên tử.
+6. Dữ liệu không bị mất hoặc sai lệch khi có nhiều reader và writer.
+7. Module không thể bị gỡ khi vẫn còn file descriptor đang mở.
+8. Tài nguyên được giải phóng sau khi unload.
+9. Kernel không phát sinh các lỗi hoặc cảnh báo thuộc phạm vi kiểm tra.
+10. Bộ kiểm thử phát hiện được các biến thể lỗi NOLOCK và SLEEP_LOCK.
 
 ---
 
-## 14. XỬ LÝ LỖI THƯỜNG GẶP
+# 10. Nhật ký kiểm thử
 
-Phần này tổng hợp các sự cố có thể phát sinh trong quá trình biên dịch, khởi chạy QEMU, kết nối thư mục chia sẻ và thực hiện kiểm thử SBPIPE.
+Các tệp log được lưu trong thư mục `logs/`.
 
-### 14.1. Không tìm thấy thiết bị `/dev/sbpipe0` hoặc `/dev/sbpipe1`
+| Tệp | Nội dung |
+|---|---|
+| `test_run_20261222_084320.log` | Log lần chạy cuối của 16 test case |
+| `dmesg_20261222_084320.log` | Log kernel trong lần kiểm thử cuối |
+| `buggy_demo.log` | Log kiểm chứng hai biến thể lỗi đồng bộ hóa |
 
-| Nội dung | Mô tả |
-|:---|:---|
-| Biểu hiện | `No such file or directory` khi truy cập `/dev/sbpipe0` hoặc `/dev/sbpipe1`. |
-| Nguyên nhân | Kernel Module chưa được nạp, quá trình khởi tạo Character Device thất bại hoặc thiết bị chưa được tạo trong `/dev`. |
-| Kiểm tra | `ls -l /dev/sbpipe*` |
-| Kiểm tra module | `lsmod \| grep sbpipe` |
-| Khắc phục | Kiểm tra log Kernel bằng `dmesg \| tail -n 50`, sau đó kiểm tra lại quá trình khởi tạo module và script kiểm thử. |
-
-Lưu ý: Trong quy trình chạy bộ kiểm thử chính, `run_tests.sh` tự quản lý việc nạp và gỡ module. Không cần tự thực hiện `insmod` hoặc `rmmod`.
-
-### 14.2. Kernel Module không tương thích với Kernel đang chạy
-
-| Nội dung | Mô tả |
-|:---|:---|
-| Biểu hiện | `Invalid module format` khi nạp module. |
-| Nguyên nhân | Module được biên dịch bằng Kernel Header hoặc cấu hình Kernel không tương ứng với Kernel đang chạy trong máy ảo. |
-| Kiểm tra Kernel | `uname -r` |
-| Kiểm tra module | `modinfo driver/sbpipe.ko` |
-| Khắc phục | Biên dịch lại module với đúng Kernel Source và cấu hình ARM64 tương ứng với Kernel trong QEMU. |
-
-Kiểm tra phiên bản Kernel:
-
-```bash
-uname -a
-```
-
-### 14.3. Không tìm thấy Kernel Build Directory
-
-| Nội dung | Mô tả |
-|:---|:---|
-| Biểu hiện | `No such file or directory: /lib/modules/$(uname -r)/build`. |
-| Nguyên nhân | Máy ảo chưa có thư mục chứa Kernel Header hoặc liên kết `build` tương ứng với Kernel đang chạy. |
-| Kiểm tra | `ls -l /lib/modules/$(uname -r)/build` |
-| Khắc phục | Sử dụng Kernel Source đã chuẩn bị trên máy chủ WSL2 để biên dịch module trước khi chạy QEMU. |
-
-Kiểm tra thư mục Kernel Source trên WSL2:
-
-```bash
-ls -ld $HOME/linux-7.0
-```
-
-Kiểm tra Makefile của Kernel Source:
-
-```bash
-ls $HOME/linux-7.0/Makefile
-```
-
-Biên dịch module trên WSL2:
-
-```bash
-make prebuilt-all KDIR=$HOME/linux-7.0 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
-```
-
-### 14.4. Không tìm thấy trình biên dịch Cross Compiler
-
-| Nội dung | Mô tả |
-|:---|:---|
-| Biểu hiện | `aarch64-linux-gnu-gcc: command not found`. |
-| Nguyên nhân | Chưa cài đặt Cross Compiler hoặc chương trình biên dịch chưa nằm trong biến môi trường `PATH`. |
-| Kiểm tra | `which aarch64-linux-gnu-gcc` |
-| Khắc phục | Cài đặt gói `gcc-aarch64-linux-gnu` trên Ubuntu WSL2. |
-
-Cài đặt:
-
-```bash
-sudo apt install -y gcc-aarch64-linux-gnu
-```
-
-Kiểm tra phiên bản:
-
-```bash
-aarch64-linux-gnu-gcc --version
-```
-
-### 14.5. Không thể khởi chạy QEMU
-
-| Nội dung | Mô tả |
-|:---|:---|
-| Biểu hiện | `qemu-system-aarch64: command not found` hoặc QEMU thoát ngay sau khi khởi chạy. |
-| Nguyên nhân | Chưa cài QEMU, thiếu file Kernel/Image hoặc cấu hình khởi chạy trong script không chính xác. |
-| Kiểm tra | `qemu-system-aarch64 --version` |
-| Khắc phục | Cài đặt QEMU và kiểm tra các đường dẫn Kernel, ổ đĩa và tham số trong `scripts/run_qemu.sh`. |
-
-Cài đặt QEMU:
-
-```bash
-sudo apt install -y qemu-system-arm
-```
-
-Kiểm tra phiên bản:
-
-```bash
-qemu-system-aarch64 --version
-```
-
-### 14.6. Không thể kết nối thư mục chia sẻ Virtio 9p
-
-| Nội dung | Mô tả |
-|:---|:---|
-| Biểu hiện | `mount: special device hostshare does not exist` hoặc lỗi mount filesystem 9p. |
-| Nguyên nhân | QEMU chưa cấu hình chia sẻ thư mục, tên share không khớp hoặc máy ảo chưa hỗ trợ thành phần 9p cần thiết. |
-| Kiểm tra | `mount \| grep 9p` |
-| Khắc phục | Kiểm tra tham số chia sẻ thư mục trong `scripts/run_qemu.sh`, bảo đảm tên share là `hostshare` và mount đúng phiên bản giao thức. |
-
-Tạo thư mục mount:
-
-```bash
-sudo mkdir -p /mnt/host
-```
-
-Thực hiện mount:
-
-```bash
-sudo mount -t 9p -o trans=virtio,version=9p2000.L hostshare /mnt/host
-```
-
-Kiểm tra kết quả:
-
-```bash
-mount | grep /mnt/host
-```
-
-### 14.7. Không tìm thấy thư mục dự án sau khi mount
-
-| Nội dung | Mô tả |
-|:---|:---|
-| Biểu hiện | `cd: /mnt/host/QuachThanhTuan_23020878_LTDKTB: No such file or directory`. |
-| Nguyên nhân | Thư mục dự án được chia sẻ trực tiếp vào `/mnt/host` thay vì nằm trong một thư mục con hoặc đường dẫn mount không đúng. |
-| Kiểm tra | `ls -la /mnt/host` |
-| Khắc phục | Xác định cấu trúc thư mục thực tế rồi truy cập đúng đường dẫn. |
-
-Nếu dự án nằm trực tiếp trong thư mục mount:
-
-```bash
-cd /mnt/host
-```
-
-Nếu dự án nằm trong thư mục con:
-
-```bash
-cd /mnt/host/QuachThanhTuan_23020878_LTDKTB
-```
-
-### 14.8. Không có quyền thực thi script
-
-| Nội dung | Mô tả |
-|:---|:---|
-| Biểu hiện | `Permission denied` khi chạy `run_tests.sh`, `run_qemu.sh` hoặc `demo_bugs.sh`. |
-| Nguyên nhân | Các script chưa được cấp quyền thực thi hoặc thư mục chia sẻ không cho phép thực thi theo cách hiện tại. |
-| Kiểm tra | `ls -l run_tests.sh scripts/` |
-| Khắc phục | Cấp quyền thực thi cho các script. |
-
-Cấp quyền:
-
-```bash
-chmod +x run_tests.sh scripts/run_qemu.sh scripts/demo_bugs.sh run_capacity_test.sh
-```
-
-Nếu vẫn gặp lỗi do quyền thực thi trên thư mục chia sẻ, có thể gọi script thông qua Bash:
-
-```bash
-sudo bash ./run_tests.sh --no-build
-```
-
-### 14.9. Không tìm thấy chương trình kiểm thử
-
-| Nội dung | Mô tả |
-|:---|:---|
-| Biểu hiện | `No such file or directory` khi script chạy chương trình `tests/test_sbpipe`. |
-| Nguyên nhân | Chưa biên dịch chương trình kiểm thử hoặc file thực thi chưa nằm đúng vị trí. |
-| Kiểm tra | `ls -l tests/test_sbpipe` |
-| Khắc phục | Biên dịch lại chương trình kiểm thử bằng GCC trong máy ảo Debian ARM64. |
-
-Biên dịch:
-
-```bash
-gcc -Wall -Wextra -O2 -pthread tests/test_sbpipe.c -o tests/test_sbpipe
-```
-
-Kiểm tra file:
-
-```bash
-file tests/test_sbpipe
-```
-
-### 14.10. Bộ kiểm thử không thể nạp hoặc gỡ Kernel Module
-
-| Nội dung | Mô tả |
-|:---|:---|
-| Biểu hiện | Script báo lỗi khi nạp module, gỡ module hoặc không thể tiếp tục các test case. |
-| Nguyên nhân | Module đang được tiến trình sử dụng, thiết bị chưa đóng, module không tương thích hoặc quá trình kiểm thử trước chưa kết thúc sạch. |
-| Kiểm tra tiến trình | `ps aux \| grep test_sbpipe` |
-| Kiểm tra module | `lsmod \| grep sbpipe` |
-| Kiểm tra log | `dmesg \| tail -n 80` |
-| Khắc phục | Kiểm tra tiến trình còn hoạt động, trạng thái file thiết bị và thông báo lỗi trong log trước khi chạy lại script. |
-
-Không nên cố gắng gỡ module khi vẫn còn tiến trình đang sử dụng thiết bị.
-
-### 14.11. Kiểm thử bị treo tại Blocking Read hoặc Blocking Write
-
-| Nội dung | Mô tả |
-|:---|:---|
-| Biểu hiện | Tiến trình không tiếp tục khi đọc bộ đệm rỗng hoặc ghi vào bộ đệm đầy. |
-| Nguyên nhân | Có thể liên quan đến điều kiện đánh thức Wait Queue, trạng thái bộ đệm hoặc lỗi đồng bộ hóa trong phiên bản driver đang chạy. |
-| Kiểm tra tiến trình | `ps -ef \| grep test_sbpipe` |
-| Kiểm tra log Kernel | `dmesg \| tail -n 100` |
-| Khắc phục | Kiểm tra điều kiện chờ, điều kiện đánh thức và thứ tự cập nhật trạng thái Ring Buffer trong `read()` và `write()`. |
-
-Cần bảo đảm tiến trình đang chờ được đánh thức khi bộ đệm chuyển từ rỗng sang có dữ liệu hoặc từ đầy sang còn chỗ trống.
-
-### 14.12. Lỗi dữ liệu khi kiểm thử đồng thời
-
-| Nội dung | Mô tả |
-|:---|:---|
-| Biểu hiện | Số byte ghi và đọc không khớp, packet bị sai hoặc kết quả kiểm tra checksum thất bại. |
-| Nguyên nhân | Có thể xuất hiện Race Condition, cập nhật sai `head`/`tail`, lỗi xử lý dữ liệu hoặc thiếu đồng bộ hóa. |
-| Kiểm tra | Xem kết quả TC-14 và thông tin packet trong log kiểm thử. |
-| Khắc phục | Kiểm tra vùng bảo vệ Mutex, thao tác cập nhật Ring Buffer và tính nguyên tử của các lần ghi dữ liệu. |
-
-Cần đặc biệt kiểm tra cơ chế Atomic Write đối với các lần ghi có kích thước không vượt quá giới hạn quy định.
-
-### 14.13. Kiểm thử báo lỗi `Invalid argument` hoặc `Operation not permitted`
-
-| Nội dung | Mô tả |
-|:---|:---|
-| Biểu hiện | Script trả về `Invalid argument`, `Operation not permitted` hoặc lỗi quyền truy cập. |
-| Nguyên nhân | Tham số truyền vào không hợp lệ, người dùng không đủ quyền hoặc cấu hình thiết bị không đúng. |
-| Kiểm tra quyền | `id` |
-| Kiểm tra tham số | Đọc thông báo lỗi và tham số trong script tương ứng. |
-| Khắc phục | Sử dụng đúng tham số, đúng môi trường và quyền thực thi theo yêu cầu của script. |
-
-### 14.14. Phát hiện Kernel WARNING, Oops hoặc lỗi đồng bộ hóa
-
-| Nội dung | Mô tả |
-|:---|:---|
-| Biểu hiện | Log xuất hiện `WARNING`, `BUG`, `Oops`, `possible circular locking dependency` hoặc thông báo bất thường từ Kernel. |
-| Nguyên nhân | Có thể do lỗi truy cập bộ nhớ, sai quy trình khóa Mutex, giải phóng tài nguyên không đúng hoặc lỗi trong quá trình đồng bộ hóa. |
-| Kiểm tra | `dmesg \| tail -n 150` |
-| Khắc phục | Xác định vị trí phát sinh lỗi từ log Kernel, kiểm tra lại đường đi thực thi trong driver và chạy lại các test case liên quan. |
-
-Xem log Kernel:
-
-```bash
-dmesg | tail -n 150
-```
-
-Lọc các cảnh báo thường gặp:
-
-```bash
-dmesg | grep -Ei 'BUG|WARNING|Oops|lockdep|KASAN|UBSAN'
-```
-
-### 14.15. Bảng tổng hợp lệnh chẩn đoán nhanh
-
-| Mục đích | Lệnh |
-|:---|:---|
-| Kiểm tra Kernel | `uname -a` |
-| Kiểm tra kiến trúc | `uname -m` |
-| Kiểm tra module | `lsmod \| grep sbpipe` |
-| Kiểm tra thiết bị | `ls -l /dev/sbpipe*` |
-| Kiểm tra QEMU | `qemu-system-aarch64 --version` |
-| Kiểm tra Compiler | `aarch64-linux-gnu-gcc --version` |
-| Kiểm tra thư mục mount | `mount \| grep /mnt/host` |
-| Kiểm tra chương trình test | `file tests/test_sbpipe` |
-| Kiểm tra tiến trình test | `ps aux \| grep test_sbpipe` |
-| Xem log Kernel | `dmesg \| tail -n 100` |
-| Lọc cảnh báo Kernel | `dmesg \| grep -Ei 'BUG\|WARNING\|Oops'` |
-| Xem danh sách log | `ls -lh logs/` |
+Các log này được sử dụng làm bằng chứng đối chiếu kết quả thực tế với đặc tả trong tài liệu.
 
 ---
 
-## 15. HẠN CHẾ VÀ HƯỚNG PHÁT TRIỂN
+# 11. Tài liệu liên quan
 
-### 15.1. Hạn chế
-
-- Driver hiện tập trung vào chức năng truyền dữ liệu thông qua Ring Buffer.
-- Chưa triển khai cơ chế quản lý dữ liệu phức tạp.
-- Chưa đánh giá hiệu năng trên nhiều nền tảng phần cứng vật lý.
-- Các kết quả thực nghiệm phụ thuộc vào cấu hình QEMU và môi trường kiểm thử.
-
-### 15.2. Hướng phát triển
-
-- Tối ưu hiệu năng đọc và ghi dữ liệu.
-- Mở rộng khả năng hỗ trợ nhiều thiết bị.
-- Bổ sung các cơ chế đồng bộ hóa và kiểm thử chuyên sâu.
-- Đánh giá hiệu năng trên phần cứng ARM64 thực tế.
-- Mở rộng khả năng giám sát trạng thái và thống kê hoạt động của driver.
+- [README.md](../README.md) – Hướng dẫn tổng quan, biên dịch và chạy dự án.
+- [Linux Kernel Documentation – Building External Modules](https://docs.kernel.org/kbuild/modules.html)
+- [Linux Kernel Documentation – Driver Basics](https://docs.kernel.org/driver-api/basics.html)
+- [Linux Kernel Documentation – Mutex Design](https://docs.kernel.org/locking/mutex-design.html)
+- [Linux man-pages – read(2)](https://man7.org/linux/man-pages/man2/read.2.html)
+- [Linux man-pages – poll(2)](https://man7.org/linux/man-pages/man2/poll.2.html)
+- [Linux man-pages – pipe(7)](https://man7.org/linux/man-pages/man7/pipe.7.html)
 
 ---
 
-## 16. Tài liệu tham khảo
-
-[1] Trường Đại học Công nghệ, Đại học Quốc gia Hà Nội, *Tài liệu thực hành Lập trình điều khiển thiết bị*, Khoa Điện tử Viễn thông, Hà Nội, Việt Nam.
-
-[2] H. G. Hung, *Slide bài giảng và mã nguồn tham khảo (Reference Code) môn Lập trình điều khiển thiết bị*, học phần ELT3297, Khoa Điện tử Viễn thông, Trường Đại học Công nghệ, Đại học Quốc gia Hà Nội, Hà Nội, Việt Nam.
-
-[3] J. Corbet, A. Rubini, and G. Kroah-Hartman, *Linux Device Drivers*, 3rd ed. Sebastopol, CA, USA: O’Reilly Media, 2005.
-
-[4] The Linux Kernel Documentation, “Building External Modules.” [Online]. Available: https://docs.kernel.org/kbuild/modules.html.
-
-[5] The Linux Kernel Documentation, “Driver Basics.” [Online]. Available: https://docs.kernel.org/driver-api/basics.html.
-
-[6] The Linux Kernel Documentation, “The Linux Device Model.” [Online]. Available: https://docs.kernel.org/driver-api/driver-model/.
-
-[7] The Linux Kernel Documentation, “Mutex Design.” [Online]. Available: https://docs.kernel.org/locking/mutex-design.html.
-
-[8] The Linux Kernel Documentation, “Runtime Lock Dependency Validator (lockdep).” [Online]. Available: https://docs.kernel.org/locking/lockdep-design.html.
-
-[9] The Linux Kernel Documentation, “Kernel Memory Allocation Guide.” [Online]. Available: https://docs.kernel.org/core-api/memory-allocation.html.
-
-[10] Linux man-pages project, “pipe(7) – Overview of Pipes and FIFOs.” [Online]. Available: https://man7.org/linux/man-pages/man7/pipe.7.html.
-
-[11] Linux man-pages project, “read(2) – Read from a File Descriptor.” [Online]. Available: https://man7.org/linux/man-pages/man2/read.2.html.
-
-[12] Linux man-pages project, “poll(2) – Monitor File Descriptors for Readiness.” [Online]. Available: https://man7.org/linux/man-pages/man2/poll.2.html.
-
-[13] QEMU Project, *QEMU System Emulation User’s Guide*. [Online]. Available: https://www.qemu.org/docs/master/system/.
-
----
-
-<p align="center">
-  QUÁCH THANH TUẤN  
-  Mã sinh viên: 23020878  
-  Khoa Điện tử Viễn thông  
-  Trường Đại học Công nghệ – ĐHQGHN
-</p>
-
-<p align="center">
-  SBPIPE – Linux Character Device Driver
-</p>
+Tài liệu: `docs/TEST_CASES.md`  
+Dự án: SBPIPE – Character Device với Ring Buffer và Đồng bộ hóa  
+Sinh viên: Quách Thanh Tuấn – 23020878  
+Trường Đại học Công nghệ – ĐHQGHN
